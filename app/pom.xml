@@ -20,5 +20,35 @@
             <groupId>io.github.tuantha8203</groupId>
             <artifactId>common</artifactId>
         </dependency>
+
+        <!-- Lõi Spring Boot: IoC container, auto-configuration, logging -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- Test: JUnit, AssertJ, Spring Test. Chỉ dùng khi chạy test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Đóng gói "fat jar": app + common + Spring vào một file chạy được bằng java -jar -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
