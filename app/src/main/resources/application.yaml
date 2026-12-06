@@ -1,8 +1,3 @@
 spring:
   application:
     name: ecommerce-java
-  web:
-    error:
-      # Tạm thời: đưa danh sách lỗi validation vào response lỗi mặc định.
-      # P09 sẽ thay bằng định dạng Problem Details và bỏ dòng này.
-      include-binding-errors: always
