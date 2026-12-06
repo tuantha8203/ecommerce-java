@@ -1,10 +1,24 @@
 spring:
   application:
     name: ecommerce-java
+  datasource:
+    # Giá trị mặc định khớp với .env.example. Đặt biến môi trường cùng tên để đổi.
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:ecommerce}
+    username: ${POSTGRES_USER:ecommerce}
+    password: ${POSTGRES_PASSWORD:ecommerce_dev_pw}
+  jpa:
+    hibernate:
+      # TẠM THỜI: Hibernate tự tạo/sửa bảng theo entity. P12 thay bằng Flyway + validate.
+      ddl-auto: update
+    # Tắt Open Session In View: không cho truy vấn database lén chạy trong lúc ghi response
+    open-in-view: false
 
 springdoc:
-  # Chỉ dùng @ApiResponse khai báo trên từng endpoint, không tự gắn response chung từ @RestControllerAdvice
   override-with-generic-response: false
   swagger-ui:
-    # Mở sẵn nút "Try it out"
     try-it-out-enabled: true
+
+logging:
+  level:
+    # In mọi câu SQL Hibernate gửi đi, để thấy persistence context làm việc
+    org.hibernate.SQL: debug
