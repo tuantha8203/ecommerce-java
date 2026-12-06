@@ -21,16 +21,16 @@
             <artifactId>common</artifactId>
         </dependency>
 
-        <!-- Lõi Spring Boot: IoC container, auto-configuration, logging -->
+        <!-- Thay spring-boot-starter: thêm Spring MVC + Tomcat nhúng + Jackson (JSON) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
-        <!-- Test: JUnit, AssertJ, Spring Test. Chỉ dùng khi chạy test -->
+        <!-- Thay spring-boot-starter-test: thêm MockMvc, @WebMvcTest (và vẫn kéo theo JUnit, Mockito, AssertJ) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
