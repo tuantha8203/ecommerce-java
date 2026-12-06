@@ -9,6 +9,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -67,6 +68,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
+     * 409: vi phạm ràng buộc của database (ví dụ SKU đã tồn tại). Không lộ tên constraint ra ngoài.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ProblemDetail handleConflict(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn("Data integrity violation at {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Dữ liệu xung đột với dữ liệu đã có (ví dụ SKU đã tồn tại).");
+        problem.setTitle("Xung đột dữ liệu");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return problem;
+    }
+
+    /**
      * 500: mọi lỗi không lường trước. Log đầy đủ ở server, client chỉ nhận thông điệp chung.
      */
     @ExceptionHandler(Exception.class)
@@ -83,11 +96,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * Gắn instance = đường dẫn request nếu chưa có, để mọi lỗi cùng một khung.
      */
     @Override
-    protected ResponseEntity<Object> createResponseEntity(
-            Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        if (body instanceof ProblemDetail problem
-                && problem.getInstance() == null
-                && request instanceof ServletWebRequest servletRequest) {
+    protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        if (body instanceof ProblemDetail problem && problem.getInstance() == null && request instanceof ServletWebRequest servletRequest) {
             problem.setInstance(URI.create(servletRequest.getRequest().getRequestURI()));
         }
         return super.createResponseEntity(body, headers, statusCode, request);
