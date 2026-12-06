@@ -26,3 +26,12 @@ docker compose up -d --wait # PostgreSQL 18, MongoDB 8.0, Redis 8 — đợi đ�
 - [Spec & lộ trình 95 plan](docs/spec.md)
 - [Architecture Decision Records](docs/adr/README.md)
 - [Ghi chú học tập theo từng plan](docs/learning/)
+
+## Chạy test
+
+```bash
+./mvnw verify
+```
+
+Chỉ cần Docker đang chạy. Integration test tự dựng PostgreSQL trong container (Testcontainers),
+không cần `docker compose up` hay file `.env`, và không đụng tới database dev.
