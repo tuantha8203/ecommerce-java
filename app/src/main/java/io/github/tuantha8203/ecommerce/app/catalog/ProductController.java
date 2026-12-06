@@ -58,10 +58,12 @@ public class ProductController {
     @Operation(summary = "Tạo sản phẩm")
     @ApiResponse(responseCode = "201", description = "Đã tạo", headers = @Header(name = "Location", description = "URL của sản phẩm vừa tạo", schema = @Schema(type = "string", format = "uri")))
     @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ hoặc JSON hỏng", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    @ApiResponse(responseCode = "404", description = "Không có danh mục với categoryId này (hoặc không có sản phẩm, với PUT)", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "409", description = "SKU đã tồn tại", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         Product created = productService.create(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.getId()).toUri();
         return ResponseEntity.created(location).body(ProductResponse.from(created));
     }
 
@@ -69,6 +71,8 @@ public class ProductController {
     @ApiResponse(responseCode = "200", description = "Đã cập nhật")
     @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ hoặc JSON hỏng", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
     @ApiResponse(responseCode = "404", description = "Không có sản phẩm với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "404", description = "Không có danh mục với categoryId này (hoặc không có sản phẩm, với PUT)", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "409", description = "SKU đã tồn tại", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     @PutMapping("/{id}")
     public ProductResponse update(@Parameter(description = "Id sản phẩm", example = "1") @PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         return ProductResponse.from(productService.update(id, request));

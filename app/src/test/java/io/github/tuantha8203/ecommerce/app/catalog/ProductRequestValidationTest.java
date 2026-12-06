@@ -21,6 +21,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("ProductRequest validation")
 class ProductRequestValidationTest {
 
+    private static final Long CATEGORY_ID = 1L;
+
     private static ValidatorFactory factory;
     private static Validator validator;
 
@@ -42,17 +44,17 @@ class ProductRequestValidationTest {
     }
 
     @Test
-    @DisplayName("thiếu sku, name, price → báo lỗi đúng 3 trường đó")
+    @DisplayName("thiếu sku, name, price, categoryId → báo lỗi đúng 4 trường đó")
     void missingRequiredFieldsAreReported() {
-        ProductRequest request = new ProductRequest(null, "  ", null, null);
+        ProductRequest request = new ProductRequest(null, "  ", null, null, null);
 
-        assertThat(invalidFields(request)).containsExactlyInAnyOrder("sku", "name", "price");
+        assertThat(invalidFields(request)).containsExactlyInAnyOrder("sku", "name", "price", "categoryId");
     }
 
     @ParameterizedTest(name = "giá {0} không hợp lệ")
     @ValueSource(strings = {"0", "-5", "150000.5", "1000000000000"})
     void rejectsInvalidPrice(String price) {
-        ProductRequest request = new ProductRequest("AO-THUN-001", "Ao thun", null, new BigDecimal(price));
+        ProductRequest request = new ProductRequest("AO-THUN-001", "Ao thun", null, new BigDecimal(price), CATEGORY_ID);
 
         assertThat(invalidFields(request)).containsExactly("price");
     }
@@ -60,7 +62,7 @@ class ProductRequestValidationTest {
     @ParameterizedTest(name = "SKU \"{0}\" không hợp lệ")
     @ValueSource(strings = {"ao-thun-001", "AO THUN", "AB", "AO--THUN", "-AO", "AO-", "AO_THUN", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456"})
     void rejectsInvalidSku(String sku) {
-        ProductRequest request = new ProductRequest(sku, "Ao thun", null, new BigDecimal("150000"));
+        ProductRequest request = new ProductRequest(sku, "Ao thun", null, new BigDecimal("150000"), CATEGORY_ID);
 
         assertThat(invalidFields(request)).containsExactly("sku");
     }
@@ -68,7 +70,7 @@ class ProductRequestValidationTest {
     @ParameterizedTest(name = "SKU \"{0}\" hợp lệ")
     @ValueSource(strings = {"ABC", "AO-THUN-001", "SKU123", "A1-B2-C3"})
     void acceptsValidSku(String sku) {
-        ProductRequest request = new ProductRequest(sku, "Ao thun", null, new BigDecimal("150000"));
+        ProductRequest request = new ProductRequest(sku, "Ao thun", null, new BigDecimal("150000"), CATEGORY_ID);
 
         assertThat(invalidFields(request)).isEmpty();
     }
@@ -76,7 +78,7 @@ class ProductRequestValidationTest {
     @Test
     @DisplayName("SKU rỗng chỉ bị @NotBlank báo, @Sku không báo trùng")
     void blankSkuIsReportedOnce() {
-        ProductRequest request = new ProductRequest("", "Ao thun", null, new BigDecimal("150000"));
+        ProductRequest request = new ProductRequest("", "Ao thun", null, new BigDecimal("150000"), CATEGORY_ID);
 
         Set<ConstraintViolation<ProductRequest>> violations = validator.validate(request);
 
@@ -85,7 +87,7 @@ class ProductRequestValidationTest {
     }
 
     private static ProductRequest validRequest() {
-        return new ProductRequest("AO-THUN-001", "Ao thun nam", "Cotton 100%", new BigDecimal("150000"));
+        return new ProductRequest("AO-THUN-001", "Ao thun nam", "Cotton 100%", new BigDecimal("150000"), CATEGORY_ID);
     }
 
     private static Set<String> invalidFields(ProductRequest request) {

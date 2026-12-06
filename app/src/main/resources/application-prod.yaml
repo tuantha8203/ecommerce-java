@@ -1,6 +1,15 @@
-# Không công khai tài liệu và Swagger UI ở production
+spring:
+  jpa:
+    hibernate:
+      # Prod không bao giờ để Hibernate tự sửa schema. P12 dùng Flyway.
+      ddl-auto: none
+
 springdoc:
   api-docs:
     enabled: false
   swagger-ui:
     enabled: false
+
+logging:
+  level:
+    org.hibernate.SQL: warn

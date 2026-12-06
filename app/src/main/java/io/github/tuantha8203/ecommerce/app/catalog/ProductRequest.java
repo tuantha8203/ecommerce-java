@@ -17,5 +17,6 @@ public record ProductRequest(
 
         @Schema(description = "Mô tả chi tiết (không bắt buộc)", example = "Cotton 100%, form regular") @Size(max = 2000) String description,
 
-        @Schema(description = "Giá bán, đơn vị VND, số nguyên", example = "150000") @NotNull @Positive @Digits(integer = 12, fraction = 0) BigDecimal price) {
+        @Schema(description = "Giá bán, đơn vị VND, số nguyên", example = "150000") @NotNull @Positive @Digits(integer = 12, fraction = 0) BigDecimal price,
+        @Schema(description = "Id danh mục", example = "1") @NotNull Long categoryId) {
 }
