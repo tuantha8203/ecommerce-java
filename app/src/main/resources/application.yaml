@@ -8,8 +8,8 @@ spring:
     password: ${POSTGRES_PASSWORD:ecommerce_dev_pw}
   jpa:
     hibernate:
-      # TẠM THỜI: Hibernate tự tạo/sửa bảng theo entity. P12 thay bằng Flyway + validate.
-      ddl-auto: update
+      # Schema do Flyway quản lý. Hibernate chỉ kiểm tra entity khớp schema, lệch thì không khởi động.
+      ddl-auto: validate
     # Tắt Open Session In View: không cho truy vấn database lén chạy trong lúc ghi response
     open-in-view: false
 
