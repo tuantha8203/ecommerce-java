@@ -1,9 +1,3 @@
-spring:
-  jpa:
-    hibernate:
-      # Prod không bao giờ để Hibernate tự sửa schema. P12 dùng Flyway.
-      ddl-auto: none
-
 springdoc:
   api-docs:
     enabled: false

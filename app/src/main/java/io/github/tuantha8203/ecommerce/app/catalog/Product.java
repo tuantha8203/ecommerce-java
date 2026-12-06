@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
 @Table(name = "products")
@@ -36,6 +37,10 @@ public class Product {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    // Database điền giá trị (default now()). Hibernate không ghi cột này khi insert hay update.
+    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    private Instant createdAt;
 
     protected Product() {
     }
@@ -82,5 +87,9 @@ public class Product {
 
     public Category getCategory() {
         return category;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }
