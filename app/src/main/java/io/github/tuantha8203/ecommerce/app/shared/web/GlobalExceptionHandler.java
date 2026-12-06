@@ -92,7 +92,4 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         return super.createResponseEntity(body, headers, statusCode, request);
     }
-
-    record FieldViolation(String field, String message) {
-    }
 }

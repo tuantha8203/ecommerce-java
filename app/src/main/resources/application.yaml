@@ -1,3 +1,10 @@
 spring:
   application:
     name: ecommerce-java
+
+springdoc:
+  # Chỉ dùng @ApiResponse khai báo trên từng endpoint, không tự gắn response chung từ @RestControllerAdvice
+  override-with-generic-response: false
+  swagger-ui:
+    # Mở sẵn nút "Try it out"
+    try-it-out-enabled: true

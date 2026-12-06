@@ -1,0 +1,6 @@
+# Không công khai tài liệu và Swagger UI ở production
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
