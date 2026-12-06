@@ -18,26 +18,29 @@ public class ProductService {
         return productRepository.findAll();
     }
 
-    public Optional<Product> findById(Long id) {
-        return productRepository.findById(id);
-    }
-
     public Product create(ProductRequest request) {
         return productRepository.save(toProduct(null, request));
     }
 
-    /**
-     * PUT = thay thế toàn bộ. Không tồn tại thì trả Optional.empty(), không tự tạo mới.
-     */
-    public Optional<Product> update(Long id, ProductRequest request) {
-        return productRepository.findById(id).map(existing -> productRepository.save(toProduct(id, request)));
-    }
-
-    public boolean delete(Long id) {
-        return productRepository.deleteById(id);
-    }
-
     private static Product toProduct(Long id, ProductRequest request) {
         return new Product(id, request.sku(), request.name(), request.description(), request.price());
+    }
+
+    public Product getById(Long id) {
+        return productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+    }
+
+    /**
+     * PUT = thay thế toàn bộ. Không tồn tại thì ném ProductNotFoundException, không tự tạo mới.
+     */
+    public Product update(Long id, ProductRequest request) {
+        getById(id);
+        return productRepository.save(toProduct(id, request));
+    }
+
+    public void delete(Long id) {
+        if (!productRepository.deleteById(id)) {
+            throw new ProductNotFoundException(id);
+        }
     }
 }

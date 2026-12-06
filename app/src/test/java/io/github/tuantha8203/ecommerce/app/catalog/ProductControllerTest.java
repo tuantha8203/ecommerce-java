@@ -1,10 +1,14 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +42,8 @@ class ProductControllerTest {
     @Autowired
     MockMvc mockMvc;
 
+    // ---------- Luồng thành công (giữ nguyên từ P07) ----------
+
     @Test
     @DisplayName("POST tạo sản phẩm → 201, có Location và id")
     void createReturns201WithLocation() throws Exception {
@@ -61,23 +67,11 @@ class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("GET theo id không tồn tại → 404")
-    void getMissingReturns404() throws Exception {
-        mockMvc.perform(get(PRODUCTS + "/999999")).andExpect(status().isNotFound());
-    }
-
-    @Test
     @DisplayName("PUT sản phẩm tồn tại → 200 với dữ liệu mới")
     void updateExistingReturns200() throws Exception {
         URI location = createProduct();
 
         mockMvc.perform(put(location).contentType(MediaType.APPLICATION_JSON).content(UPDATE_BODY)).andExpect(status().isOk()).andExpect(jsonPath("$.price").value(199000));
-    }
-
-    @Test
-    @DisplayName("PUT sản phẩm không tồn tại → 404, không tự tạo mới")
-    void updateMissingReturns404() throws Exception {
-        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(UPDATE_BODY)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -89,10 +83,54 @@ class ProductControllerTest {
         mockMvc.perform(get(location)).andExpect(status().isNotFound());
     }
 
+    // ---------- Lỗi: mọi trường hợp đều trả Problem Details ----------
+
     @Test
-    @DisplayName("DELETE sản phẩm không tồn tại → 404")
+    @DisplayName("GET id không tồn tại → 404 Problem Details")
+    void getMissingReturns404Problem() throws Exception {
+        mockMvc.perform(get(PRODUCTS + "/999999")).andExpect(status().isNotFound()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.status").value(404)).andExpect(jsonPath("$.title").value("Không tìm thấy")).andExpect(jsonPath("$.detail").value("Không tìm thấy sản phẩm có id = 999999")).andExpect(jsonPath("$.instance").value(PRODUCTS + "/999999"));
+    }
+
+    @Test
+    @DisplayName("PUT id không tồn tại → 404, không tự tạo mới")
+    void updateMissingReturns404() throws Exception {
+        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(UPDATE_BODY)).andExpect(status().isNotFound()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("DELETE id không tồn tại → 404")
     void deleteMissingReturns404() throws Exception {
-        mockMvc.perform(delete(PRODUCTS + "/999999")).andExpect(status().isNotFound());
+        mockMvc.perform(delete(PRODUCTS + "/999999")).andExpect(status().isNotFound()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("POST dữ liệu sai → 400, danh sách lỗi gọn và sắp theo tên trường")
+    void createWithInvalidBodyReturns400Problem() throws Exception {
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(header().doesNotExist("Location")).andExpect(jsonPath("$.title").value("Dữ liệu không hợp lệ")).andExpect(jsonPath("$.errors", hasSize(3))).andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("name", "price", "sku"))).andExpect(jsonPath("$.errors[0].field").value("name")).andExpect(jsonPath("$.errors[0].message").value("không được để trống")).andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("PUT dữ liệu sai → 400, kể cả khi id không tồn tại (kiểm tra trước khi vào controller)")
+    void updateWithInvalidBodyReturns400EvenIfMissing() throws Exception {
+        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Dữ liệu không hợp lệ"));
+    }
+
+    @Test
+    @DisplayName("POST JSON hỏng → 400 Problem Details")
+    void createWithMalformedJsonReturns400Problem() throws Exception {
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"sku\":")).andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.title").value("Không đọc được request"));
+    }
+
+    @Test
+    @DisplayName("PATCH (method không hỗ trợ) → 405 Problem Details, có header Allow")
+    void unsupportedMethodReturns405Problem() throws Exception {
+        mockMvc.perform(patch(PRODUCTS + "/1").contentType(MediaType.APPLICATION_JSON).content(UPDATE_BODY)).andExpect(status().isMethodNotAllowed()).andExpect(header().exists("Allow")).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.status").value(405));
+    }
+
+    @Test
+    @DisplayName("POST với Content-Type không phải JSON → 415 Problem Details")
+    void unsupportedMediaTypeReturns415Problem() throws Exception {
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.TEXT_PLAIN).content("hello")).andExpect(status().isUnsupportedMediaType()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.status").value(415));
     }
 
     /**
@@ -101,23 +139,5 @@ class ProductControllerTest {
     private URI createProduct() throws Exception {
         String location = mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY)).andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
         return URI.create(location);
-    }
-
-    @Test
-    @DisplayName("POST dữ liệu sai → 400, không tạo sản phẩm")
-    void createWithInvalidBodyReturns400() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Location"));
-    }
-
-    @Test
-    @DisplayName("PUT dữ liệu sai → 400, kể cả khi id không tồn tại (kiểm tra trước khi vào controller)")
-    void updateWithInvalidBodyReturns400EvenIfMissing() throws Exception {
-        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @DisplayName("POST JSON hỏng → 400")
-    void createWithMalformedJsonReturns400() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"sku\":")).andExpect(status().isBadRequest());
     }
 }
