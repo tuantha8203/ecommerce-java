@@ -14,9 +14,15 @@ docker compose ps           # đợi tất cả "(healthy)"
 docker compose up -d --wait # PostgreSQL 18, MongoDB 8.0, Redis 8 — đợi đến khi healthy
 ```
 
-| Lệnh | Tác dụng |
-| --- | --- |
-| `docker compose stop` | Tạm dừng, giữ nguyên container và dữ liệu |
-| `docker compose down` | Xoá container, **giữ** dữ liệu (volume) |
-| `docker compose down -v` | Xoá container **và dữ liệu**, làm lại từ đầu |
-| `docker compose logs -f <service>` | Xem log của một service |
+| Lệnh                               | Tác dụng                                     |
+|------------------------------------|----------------------------------------------|
+| `docker compose stop`              | Tạm dừng, giữ nguyên container và dữ liệu    |
+| `docker compose down`              | Xoá container, **giữ** dữ liệu (volume)      |
+| `docker compose down -v`           | Xoá container **và dữ liệu**, làm lại từ đầu |
+| `docker compose logs -f <service>` | Xem log của một service                      |
+
+## Tài liệu
+
+- [Spec & lộ trình 95 plan](docs/spec.md)
+- [Architecture Decision Records](docs/adr/README.md)
+- [Ghi chú học tập theo từng plan](docs/learning/)
