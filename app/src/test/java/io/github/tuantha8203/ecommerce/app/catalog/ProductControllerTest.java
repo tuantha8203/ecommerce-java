@@ -31,6 +31,9 @@ class ProductControllerTest {
     private static final String UPDATE_BODY = """
             {"sku":"AO-THUN-001","name":"Ao thun nam","description":"Cotton 100%","price":199000}
             """;
+    private static final String INVALID_BODY = """
+            {"sku":"ao thun","name":"","price":-5}
+            """;
 
     @Autowired
     MockMvc mockMvc;
@@ -98,5 +101,23 @@ class ProductControllerTest {
     private URI createProduct() throws Exception {
         String location = mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(CREATE_BODY)).andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
         return URI.create(location);
+    }
+
+    @Test
+    @DisplayName("POST dữ liệu sai → 400, không tạo sản phẩm")
+    void createWithInvalidBodyReturns400() throws Exception {
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
+    @DisplayName("PUT dữ liệu sai → 400, kể cả khi id không tồn tại (kiểm tra trước khi vào controller)")
+    void updateWithInvalidBodyReturns400EvenIfMissing() throws Exception {
+        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST JSON hỏng → 400")
+    void createWithMalformedJsonReturns400() throws Exception {
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"sku\":")).andExpect(status().isBadRequest());
     }
 }
