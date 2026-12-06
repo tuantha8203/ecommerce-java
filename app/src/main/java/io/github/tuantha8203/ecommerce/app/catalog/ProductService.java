@@ -1,46 +1,52 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
 import java.util.List;
-import java.util.Optional;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     public List<Product> findAll() {
-        return productRepository.findAll();
-    }
-
-    public Product create(ProductRequest request) {
-        return productRepository.save(toProduct(null, request));
-    }
-
-    private static Product toProduct(Long id, ProductRequest request) {
-        return new Product(id, request.sku(), request.name(), request.description(), request.price());
+        return productRepository.findAll(Sort.by("id"));
     }
 
     public Product getById(Long id) {
         return productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
     }
 
-    /**
-     * PUT = thay thế toàn bộ. Không tồn tại thì ném ProductNotFoundException, không tự tạo mới.
-     */
-    public Product update(Long id, ProductRequest request) {
-        getById(id);
-        return productRepository.save(toProduct(id, request));
+    @Transactional
+    public Product create(ProductRequest request) {
+        Product product = new Product(request.sku(), request.name(), request.description(), request.price(), getCategory(request.categoryId()));
+        return productRepository.save(product);
     }
 
+    /**
+     * Không gọi save(): product đang được persistence context quản lý, Hibernate tự UPDATE khi commit.
+     */
+    @Transactional
+    public Product update(Long id, ProductRequest request) {
+        Product product = getById(id);
+        product.replaceWith(request.sku(), request.name(), request.description(), request.price(), getCategory(request.categoryId()));
+        return product;
+    }
+
+    @Transactional
     public void delete(Long id) {
-        if (!productRepository.deleteById(id)) {
-            throw new ProductNotFoundException(id);
-        }
+        productRepository.delete(getById(id));
+    }
+
+    private Category getCategory(Long id) {
+        return categoryRepository.findById(id).orElseThrow(() -> new CategoryNotFoundException(id));
     }
 }

@@ -1,0 +1,46 @@
+package io.github.tuantha8203.ecommerce.app.catalog;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "categories")
+public class Category {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 100)
+    private String slug;
+
+    @Column(nullable = false, length = 200)
+    private String name;
+
+    /**
+     * JPA bắt buộc có constructor không tham số. protected để code khác không dùng nhầm.
+     */
+    protected Category() {
+    }
+
+    public Category(String slug, String name) {
+        this.slug = slug;
+        this.name = name;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public String getName() {
+        return name;
+    }
+}
