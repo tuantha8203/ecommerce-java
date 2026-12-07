@@ -78,7 +78,7 @@ public class ProductController {
     @ApiResponse(responseCode = "404", description = "Không có sản phẩm với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     @GetMapping("/{id}")
     public ProductResponse get(@Parameter(description = "Id sản phẩm", example = "1") @PathVariable Long id) {
-        return ProductResponse.from(productService.getById(id));
+        return productService.getDetails(id);
     }
 
     @Operation(summary = "Tạo sản phẩm")

@@ -3,14 +3,15 @@ package io.github.tuantha8203.ecommerce.app;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
-import org.testcontainers.mongodb.MongoDBContainer;
 
 /**
- * PostgreSQL dùng một lần cho test. Spring khởi động container khi tạo context
- * và dừng khi context đóng. @ServiceConnection tự trỏ DataSource vào container,
- * đè lên spring.datasource.* trong application.yaml.
+ * Database dùng một lần cho test. Spring khởi động container khi tạo context
+ * và dừng khi context đóng. @ServiceConnection tự trỏ cấu hình kết nối vào container,
+ * đè lên spring.datasource.*, spring.mongodb.*, spring.data.redis.* trong application.yaml.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
@@ -33,5 +34,15 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     MongoDBContainer mongoContainer() {
         return new MongoDBContainer(DockerImageName.parse("mongo:8.0"));
+    }
+
+    /**
+     * Redis không có module Testcontainers riêng: GenericContainer + @ServiceConnection(name = "redis").
+     * Container test không đặt mật khẩu; connection details từ container thay thế toàn bộ spring.data.redis.*.
+     */
+    @Bean
+    @ServiceConnection(name = "redis")
+    GenericContainer<?> redisContainer() {
+        return new GenericContainer<>(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379);
     }
 }

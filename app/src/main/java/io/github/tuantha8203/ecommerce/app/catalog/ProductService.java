@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Không có @Transactional: mỗi thao tác ghi đúng MỘT document, và ghi một document trong MongoDB là nguyên tử.
+ * Chi tiết sản phẩm được cache trong Redis (P24): đọc qua getDetails, ghi xong thì xoá cache.
  */
 @Service
 public class ProductService {
@@ -20,8 +21,9 @@ public class ProductService {
     private final ProductTextSearchRepository textSearchRepository;
     private final MongoSequenceGenerator sequences;
     private final Clock clock;
+    private final ProductCache cache;
 
-    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, ProductTextSearchRepository textSearchRepository, MongoSequenceGenerator sequences, Clock clock) {
+    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, ProductTextSearchRepository textSearchRepository, MongoSequenceGenerator sequences, Clock clock, ProductCache cache) {
         this.products = products;
         this.categories = categories;
         this.searchRepository = searchRepository;
@@ -29,6 +31,7 @@ public class ProductService {
         this.textSearchRepository = textSearchRepository;
         this.sequences = sequences;
         this.clock = clock;
+        this.cache = cache;
     }
 
     public ProductPage findPage(ProductPageQuery query) {
@@ -60,12 +63,28 @@ public class ProductService {
         return new ProductSearchResult(normalized, textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
     }
 
+    /**
+     * Cache-aside: thử Redis trước; miss thì đọc MongoDB rồi nạp vào cache.
+     * Không cache "không tìm thấy": getById ném 404 trước khi tới bước put.
+     */
+    public ProductResponse getDetails(Long id) {
+        return cache.get(id).orElseGet(() -> {
+            ProductResponse fresh = ProductResponse.from(getById(id));
+            cache.put(fresh);
+            return fresh;
+        });
+    }
+
+    /**
+     * Luôn đọc MongoDB (không qua cache): dùng cho ghi và cho mọi chỗ cần dữ liệu mới nhất.
+     */
     public ProductDocument getById(Long id) {
         return products.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     /**
      * insert (không phải save): không bao giờ ghi đè document có sẵn. SKU trùng → DuplicateKeyException → 409.
+     * Không cần xoá cache: id mới chưa từng được cache.
      */
     public ProductDocument create(ProductRequest request) {
         return products.insert(new ProductDocument(sequences.next("products"), request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), clock.instant(), request.brand(), null));
@@ -74,14 +93,18 @@ public class ProductService {
     /**
      * PUT thay thế toàn bộ những gì client gửi. rating KHÔNG do client gửi: phải mang từ bản hiện tại sang,
      * nếu không save() ghi đè cả document sẽ xoá mất điểm đánh giá.
+     * Ghi MongoDB TRƯỚC, xoá cache SAU: nếu ghi lỗi thì cache (vẫn khớp DB) được giữ nguyên.
      */
     public ProductDocument update(Long id, ProductRequest request) {
         ProductDocument current = getById(id);
-        return products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating()));
+        ProductDocument saved = products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating()));
+        cache.evict(id);
+        return saved;
     }
 
     public void delete(Long id) {
         products.delete(getById(id));
+        cache.evict(id);
     }
 
     private CategoryRef categoryRef(Long categoryId) {
