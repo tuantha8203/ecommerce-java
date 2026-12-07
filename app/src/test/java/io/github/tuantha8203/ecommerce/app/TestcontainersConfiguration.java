@@ -5,6 +5,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.mongodb.MongoDBContainer;
 
 /**
  * PostgreSQL dùng một lần cho test. Spring khởi động container khi tạo context
@@ -23,5 +24,14 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
         return new PostgreSQLContainer(POSTGRES_IMAGE);
+    }
+
+    /**
+     * Cùng image với docker-compose.yaml. MongoDBContainer khởi động dạng replica set một node.
+     */
+    @Bean
+    @ServiceConnection
+    MongoDBContainer mongoContainer() {
+        return new MongoDBContainer(DockerImageName.parse("mongo:8.0"));
     }
 }
