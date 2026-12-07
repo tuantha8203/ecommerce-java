@@ -1,5 +1,6 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
+import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -14,7 +15,7 @@ import java.math.BigDecimal;
 
 @Entity
 @Table(name = "order_items")
-public class OrderItem {
+public class OrderItemEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,11 +23,8 @@ public class OrderItem {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false)
-    private Order order;
+    private OrderEntity order;
 
-    /**
-     * Chỉ lưu id, không @ManyToOne sang Product: module order không phụ thuộc vào entity của catalog.
-     */
     @Column(name = "product_id", nullable = false)
     private Long productId;
 
@@ -39,38 +37,22 @@ public class OrderItem {
     @Column(nullable = false)
     private int quantity;
 
-    protected OrderItem() {
+    protected OrderItemEntity() {
     }
 
-    public OrderItem(Order order, Long productId, String sku, BigDecimal unitPrice, int quantity) {
+    OrderItemEntity(OrderEntity order, OrderLine line) {
         this.order = order;
-        this.productId = productId;
-        this.sku = sku;
-        this.unitPrice = unitPrice;
-        this.quantity = quantity;
+        this.productId = line.productId();
+        this.sku = line.sku();
+        this.unitPrice = line.unitPrice();
+        this.quantity = line.quantity();
     }
 
-    public BigDecimal lineTotal() {
-        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    OrderLine toDomain() {
+        return new OrderLine(productId, sku, unitPrice, quantity);
     }
 
     public Long getId() {
         return id;
-    }
-
-    public Long getProductId() {
-        return productId;
-    }
-
-    public String getSku() {
-        return sku;
-    }
-
-    public BigDecimal getUnitPrice() {
-        return unitPrice;
-    }
-
-    public int getQuantity() {
-        return quantity;
     }
 }

@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,7 +11,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "order_audit_log")
-public class OrderAuditEntry {
+public class OrderAuditEntryEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,19 +26,11 @@ public class OrderAuditEntry {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
-    protected OrderAuditEntry() {
+    protected OrderAuditEntryEntity() {
     }
 
-    public OrderAuditEntry(String customerEmail, String event) {
+    OrderAuditEntryEntity(String customerEmail, String event) {
         this.customerEmail = customerEmail;
         this.event = event;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getEvent() {
-        return event;
     }
 }

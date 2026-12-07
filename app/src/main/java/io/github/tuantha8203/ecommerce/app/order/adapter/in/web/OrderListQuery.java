@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.constraints.Email;
