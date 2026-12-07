@@ -4,38 +4,89 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Currency;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Domain là Java thuần: test không cần Spring, database hay container, chạy trong vài mili giây.
+ * Domain là Java thuần: test không cần Spring, database hay container.
  */
-@DisplayName("Order (domain)")
+@DisplayName("Order (aggregate)")
 class OrderTest {
 
-    private static final ProductSnapshot SHIRT = new ProductSnapshot(1L, "AO-1", new BigDecimal("150000"));
-    private static final ProductSnapshot JEANS = new ProductSnapshot(2L, "QUAN-1", new BigDecimal("450000"));
+    private static final String EMAIL = "khach@example.com";
+    private static final ProductSnapshot SHIRT = new ProductSnapshot(1L, "AO-1", Money.vnd(150_000));
+    private static final ProductSnapshot JEANS = new ProductSnapshot(2L, "QUAN-1", Money.vnd(450_000));
+    private static final ProductSnapshot PHONE = new ProductSnapshot(3L, "DT-1", Money.vnd(9_000_000));
 
     @Test
     @DisplayName("tổng tiền được tính từ các dòng; đơn mới chưa có id")
     void totalIsComputedFromLines() {
-        Order order = Order.place("khach@example.com", List.of(OrderLine.of(SHIRT, 2), OrderLine.of(JEANS, 1)));
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2), OrderLine.of(JEANS, 1)));
 
-        assertThat(order.total()).isEqualByComparingTo("750000");
+        assertThat(order.total()).isEqualTo(Money.vnd(750_000));
+        assertThat(order.currency()).isEqualTo(Money.VND);
         assertThat(order.id()).isNull();
     }
 
     @Test
     @DisplayName("đơn không có dòng hàng nào bị từ chối")
     void orderWithoutLinesIsRejected() {
-        assertThatThrownBy(() -> Order.place("khach@example.com", List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Order.place(EMAIL, List.of())).isInstanceOf(OrderRuleViolationException.class);
     }
 
     @Test
     @DisplayName("số lượng 0 bị từ chối ngay khi tạo dòng hàng")
     void nonPositiveQuantityIsRejected() {
         assertThatThrownBy(() -> OrderLine.of(SHIRT, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("quá 50 dòng hàng bị từ chối")
+    void tooManyLinesIsRejected() {
+        List<OrderLine> lines = Collections.nCopies(Order.MAX_LINES + 1, OrderLine.of(SHIRT, 1));
+
+        assertThatThrownBy(() -> Order.place(EMAIL, lines)).isInstanceOf(OrderRuleViolationException.class);
+    }
+
+    @Test
+    @DisplayName("đặt đơn vượt 500 triệu bị từ chối")
+    void totalAboveLimitIsRejectedOnPlace() {
+        List<OrderLine> lines = List.of(OrderLine.of(PHONE, 56)); // 504 triệu
+
+        assertThatThrownBy(() -> Order.place(EMAIL, lines)).isInstanceOf(OrderRuleViolationException.class).hasMessageContaining("500000000 VND");
+    }
+
+    @Test
+    @DisplayName("đọc lại đơn đã lưu KHÔNG áp hạn mức khi đặt: đổi chính sách không làm hỏng đơn cũ")
+    void restoreDoesNotApplyPlacePolicy() {
+        Order order = Order.restore(1L, EMAIL, List.of(OrderLine.of(PHONE, 56)));
+
+        assertThat(order.total()).isEqualTo(Money.vnd(504_000_000));
+    }
+
+    @Test
+    @DisplayName("các dòng khác tiền tệ bị từ chối")
+    void mixedCurrenciesAreRejected() {
+        OrderLine usdLine = new OrderLine(9L, "USD-1", Money.of(BigDecimal.TEN, Currency.getInstance("USD")), 1);
+
+        assertThatThrownBy(() -> Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1), usdLine))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("bên ngoài không sửa được đơn sau khi tạo, kể cả qua list đã truyền vào")
+    void callerCannotChangeOrderAfterCreation() {
+        List<OrderLine> input = new ArrayList<>(List.of(OrderLine.of(SHIRT, 1)));
+        Order order = Order.place(EMAIL, input);
+
+        input.add(OrderLine.of(JEANS, 1));
+
+        assertThat(order.lines()).hasSize(1);
+        assertThat(order.total()).isEqualTo(Money.vnd(150_000));
+        assertThatThrownBy(() -> order.lines().add(OrderLine.of(JEANS, 1))).isInstanceOf(UnsupportedOperationException.class);
     }
 }
