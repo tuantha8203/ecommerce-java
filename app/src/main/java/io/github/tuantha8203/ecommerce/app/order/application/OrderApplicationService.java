@@ -6,40 +6,93 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderU
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderAuditLog;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderRepository;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.ProductCatalog;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.StockReservation;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ThreadLocalRandom;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Điều phối use case: lấy dữ liệu qua port ra, để domain quyết định, rồi lưu qua port ra.
- * Không biết JPA, MongoDB, HTTP. Được phép dùng @Service/@Transactional (lựa chọn thực dụng, xem learn note).
+ * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho.
  */
 @Service
 public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase {
 
+    static final int MAX_ATTEMPTS = 10;
+
+    private static final Logger log = LoggerFactory.getLogger(OrderApplicationService.class);
+
     private final OrderRepository orders;
     private final ProductCatalog catalog;
     private final OrderAuditLog auditLog;
+    private final StockReservation stock;
+    private final TransactionTemplate transactions;
 
-    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog) {
+    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalog = catalog;
         this.auditLog = auditLog;
+        this.stock = stock;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
+    /**
+     * KHÔNG @Transactional: xung đột version (optimistic locking) chỉ lộ ra lúc COMMIT, khi transaction đã hỏng.
+     * Vì vậy vòng thử lại phải nằm NGOÀI transaction: mỗi lần thử là một transaction mới, đọc lại tồn kho mới nhất.
+     */
     @Override
-    @Transactional
     public Order placeOrder(PlaceOrderCommand command) {
-        auditLog.record(command.customerEmail(), "ORDER_REQUESTED");
+        auditLog.record(command.customerEmail(), "ORDER_REQUESTED"); // REQUIRES_NEW: một lần cho mỗi yêu cầu
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return transactions.execute(status -> placeOnce(command));
+            } catch (OptimisticLockingFailureException e) {
+                if (attempt >= MAX_ATTEMPTS) {
+                    throw new OrderConflictException(attempt, e);
+                }
+                log.info("Xung đột tồn kho khi đặt hàng, thử lại lần {}", attempt + 1);
+                backOff(attempt);
+            }
+        }
+    }
 
-        // Dựng cả đơn trong bộ nhớ trước: sản phẩm không tồn tại → lỗi TRƯỚC khi ghi bất cứ gì
+    /**
+     * Một lần thử, trong MỘT transaction: dựng đơn, giữ hàng, lưu đơn. Commit thì UPDATE tồn kho kèm kiểm tra version.
+     */
+    private Order placeOnce(PlaceOrderCommand command) {
         List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
+        Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
-        return orders.save(Order.place(command.customerEmail(), lines));
+        // Gộp các dòng cùng sản phẩm; TreeMap: giữ hàng theo productId tăng dần
+        Map<Long, Integer> quantities = new TreeMap<>();
+        lines.forEach(line -> quantities.merge(line.productId(), line.quantity(), Integer::sum));
+        quantities.forEach(stock::reserve);
+
+        return orders.save(order);
+    }
+
+    /**
+     * Chờ ngẫu nhiên, tăng dần theo số lần thử: các luồng xung đột không cùng lúc thử lại rồi lại đụng nhau.
+     */
+    private static void backOff(int attempt) {
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextLong(5, 20) * attempt);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new OrderConflictException(attempt, e);
+        }
     }
 
     @Override

@@ -16,6 +16,8 @@ spring:
       # Fetch join một collection + LIMIT → Hibernate phải tải hết rồi cắt trong bộ nhớ.
       # Mặc định chỉ log WARN; bật lên để nó ném lỗi ngay.
       hibernate.query.fail_on_pagination_over_collection_fetch: true
+      # UPDATE theo thứ tự khoá chính: hai transaction luôn khoá các dòng theo cùng thứ tự → không deadlock
+      hibernate.order_updates: true
   mongodb:
     # Boot 4: spring.mongodb.* (trước đây spring.data.mongodb.*). authSource=admin vì user root được tạo trong database admin.
     uri: mongodb://${MONGO_USERNAME:ecommerce}:${MONGO_PASSWORD:ecommerce_dev_pw}@localhost:${MONGO_PORT:27017}/ecommerce?authSource=admin
