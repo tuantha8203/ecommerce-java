@@ -4,7 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
+
+import java.time.Instant;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import com.jayway.jsonpath.JsonPath;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 
@@ -18,13 +32,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 25 sản phẩm trong một danh mục riêng, giá 1.000, 2.000, …, 25.000. Mọi request đều lọc theo danh mục đó.
  */
 @IntegrationTest
-@Transactional
 @DisplayName("Phân trang sản phẩm")
 class ProductPaginationTest {
 
@@ -34,21 +46,35 @@ class ProductPaginationTest {
     MockMvc mockMvc;
 
     @Autowired
-    CategoryRepository categoryRepository;
+    CategoryDocumentRepository categories;
 
     @Autowired
-    ProductRepository productRepository;
+    ProductDocumentRepository products;
+
+    @Autowired
+    MongoSequenceGenerator sequences;
+
+    @Autowired
+    MongoTemplate mongo;
 
     Long categoryId;
 
     @BeforeEach
     void createProducts() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Category category = categoryRepository.save(new Category("pg-" + suffix.toLowerCase(), "Paging test"));
-        categoryId = category.getId();
+        CategoryDocument category = categories.save(new CategoryDocument(sequences.next("categories"), "pg-" + suffix.toLowerCase(), "Paging test"));
+        categoryId = category.id();
+        List<ProductDocument> batch = new ArrayList<>();
         for (int i = 1; i <= TOTAL; i++) {
-            productRepository.save(new Product("PG-" + suffix + "-" + i, "San pham " + i, null, BigDecimal.valueOf(1000L * i), category));
+            batch.add(new ProductDocument(sequences.next("products"), "PG-" + suffix + "-" + i, "San pham " + i, null, BigDecimal.valueOf(1000L * i), CategoryRef.of(category), Map.of(), Instant.now()));
         }
+        products.insert(batch);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        mongo.remove(query(where("category.id").is(categoryId)), ProductDocument.class);
+        categories.deleteById(categoryId);
     }
 
     @Test

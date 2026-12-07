@@ -4,14 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.Category;
-import io.github.tuantha8203.ecommerce.app.catalog.CategoryRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.Product;
-import io.github.tuantha8203.ecommerce.app.catalog.ProductRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * CỐ Ý KHÔNG có @Transactional ở đây: test phải nhìn database SAU KHI transaction của service
  * đã commit hoặc rollback thật. Vì vậy phải tự dọn dữ liệu trong @AfterEach.
+ * Sản phẩm nằm ở MongoDB (P18), đơn hàng nằm ở PostgreSQL.
  */
 @IntegrationTest
 @DisplayName("Transaction khi tạo đơn")
@@ -35,13 +40,16 @@ class OrderTransactionTest {
     OrderService orderService;
 
     @Autowired
-    ProductRepository productRepository;
+    ProductDocumentRepository products;
 
     @Autowired
-    CategoryRepository categoryRepository;
+    CategoryDocumentRepository categories;
+
+    @Autowired
+    MongoSequenceGenerator sequences;
 
     /**
-     * Đọc thẳng database bằng SQL, không qua persistence context của JPA.
+     * Đọc thẳng PostgreSQL bằng SQL, không qua persistence context của JPA.
      */
     @Autowired
     JdbcClient jdbc;
@@ -53,8 +61,8 @@ class OrderTransactionTest {
     void createProduct() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         email = "tx-" + suffix.toLowerCase() + "@example.com";
-        Category category = categoryRepository.findBySlug("ao").orElseThrow();
-        productId = productRepository.save(new Product("TX-" + suffix, "Ao test", null, new BigDecimal("100000"), category)).getId();
+        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
+        productId = products.insert(new ProductDocument(sequences.next("products"), "TX-" + suffix, "Ao test", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
     }
 
     @AfterEach
@@ -62,7 +70,7 @@ class OrderTransactionTest {
         jdbc.sql("delete from order_items where product_id = :productId").param("productId", productId).update();
         jdbc.sql("delete from orders where customer_email = :email").param("email", email).update();
         jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from products where id = :id").param("id", productId).update();
+        products.deleteById(productId);
     }
 
     @Test
