@@ -1,0 +1,30 @@
+package io.github.tuantha8203.ecommerce.app.catalog.mongo;
+
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.data.domain.Sort.Direction;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.stereotype.Component;
+
+/**
+ * Mongo không có migration schema như Flyway, nhưng index vẫn phải được quản lý tường minh.
+ * createIndex là idempotent: index đã có với cùng định nghĩa thì không làm gì.
+ * (Không bật spring.data.mongodb.auto-index-creation: index sinh ngầm từ annotation khó kiểm soát ở production.)
+ */
+@Component
+class CatalogMongoIndexes implements InitializingBean {
+
+    private final MongoTemplate mongo;
+
+    CatalogMongoIndexes(MongoTemplate mongo) {
+        this.mongo = mongo;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        mongo.indexOps(ProductDocument.class).createIndex(new Index().on("sku", Direction.ASC).unique().named("uk_products_sku"));
+        // Giống P17: so sánh bằng (category.id) trước, khoảng (price) sau
+        mongo.indexOps(ProductDocument.class).createIndex(new Index().on("category.id", Direction.ASC).on("price", Direction.ASC).named("ix_products_category_id_price"));
+        mongo.indexOps(CategoryDocument.class).createIndex(new Index().on("slug", Direction.ASC).unique().named("uk_categories_slug"));
+    }
+}
