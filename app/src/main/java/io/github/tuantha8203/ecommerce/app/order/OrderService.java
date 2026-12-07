@@ -1,11 +1,11 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
-import io.github.tuantha8203.ecommerce.app.catalog.Product;
 import io.github.tuantha8203.ecommerce.app.catalog.ProductService;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,8 +37,8 @@ public class OrderService {
 
         BigDecimal total = BigDecimal.ZERO;
         for (CreateOrderRequest.Line line : request.items()) {
-            Product product = productService.getById(line.productId());
-            OrderItem item = orderItemRepository.save(new OrderItem(order, product.getId(), product.getSku(), product.getPrice(), line.quantity()));
+            ProductDocument product = productService.getById(line.productId());
+            OrderItem item = orderItemRepository.save(new OrderItem(order, product.id(), product.sku(), product.price(), line.quantity()));
             order.addItem(item); // giữ order.items khớp với database ngay trong persistence context này
             total = total.add(item.lineTotal());
         }

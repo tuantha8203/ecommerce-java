@@ -12,6 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
+
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.data.mongodb.core.MongoTemplate;
 
 import java.net.URI;
 import java.util.UUID;
@@ -23,10 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 @IntegrationTest
-@Transactional // mỗi test chạy trong một transaction và rollback khi xong: database sạch sau test
 @DisplayName("ProductController")
 class ProductControllerTest {
 
@@ -39,13 +44,24 @@ class ProductControllerTest {
     MockMvc mockMvc;
 
     @Autowired
-    CategoryRepository categoryRepository;
+    CategoryDocumentRepository categoryRepository;
+
+    @Autowired
+    MongoTemplate mongo;
 
     Long categoryId;
 
     @BeforeEach
-    void createCategory() {
-        categoryId = categoryRepository.save(new Category("test-" + randomSuffix().toLowerCase(), "Test")).getId();
+    void useReferenceCategory() {
+        categoryId = categoryRepository.findBySlug("ao").orElseThrow().id();
+    }
+
+    /**
+     * MongoDB không rollback theo test: xoá mọi sản phẩm class này tạo ra (SKU luôn bắt đầu bằng TEST-).
+     */
+    @AfterEach
+    void cleanUp() {
+        mongo.remove(query(where("sku").regex("^TEST-")), ProductDocument.class);
     }
 
     // ---------- Luồng thành công ----------
@@ -88,6 +104,18 @@ class ProductControllerTest {
 
         mockMvc.perform(delete(location)).andExpect(status().isNoContent());
         mockMvc.perform(get(location)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST có attributes → GET trả lại đúng attributes, giữ nguyên kiểu dữ liệu")
+    void attributesRoundTrip() throws Exception {
+        String body = """
+                {"sku":"%s","name":"Dien thoai","price":8990000,"categoryId":%d,
+                 "attributes":{"ramGb":8,"storageGb":256,"has5g":true,"colors":["Đen","Trắng"]}}
+                """.formatted(randomSku(), categoryId);
+        String location = mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+
+        mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.attributes.ramGb").value(8)).andExpect(jsonPath("$.attributes.has5g").value(true)).andExpect(jsonPath("$.attributes.colors[1]").value("Trắng"));
     }
 
     // ---------- Lỗi ----------

@@ -8,14 +8,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.Category;
-import io.github.tuantha8203.ecommerce.app.catalog.CategoryRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.Product;
-import io.github.tuantha8203.ecommerce.app.catalog.ProductRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,18 +38,29 @@ class OrderControllerTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductRepository productRepository;
+    ProductDocumentRepository products;
 
     @Autowired
-    CategoryRepository categoryRepository;
+    CategoryDocumentRepository categories;
+
+    @Autowired
+    MongoSequenceGenerator sequences;
 
     Long productId;
 
     @BeforeEach
     void createProduct() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Category category = categoryRepository.findBySlug("ao").orElseThrow();
-        productId = productRepository.save(new Product("OC-" + suffix, "Ao test", null, new BigDecimal("150000"), category)).getId();
+        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
+        productId = products.insert(new ProductDocument(sequences.next("products"), "OC-" + suffix, "Ao test", null, new BigDecimal("150000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+    }
+
+    /**
+     * Đơn hàng (PostgreSQL) rollback theo test, nhưng sản phẩm (MongoDB) thì không: phải tự xoá.
+     */
+    @AfterEach
+    void deleteProduct() {
+        products.deleteById(productId);
     }
 
     @Test

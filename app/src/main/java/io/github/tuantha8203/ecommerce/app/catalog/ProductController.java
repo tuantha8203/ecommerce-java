@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.shared.web.ApiProblem;
 import io.github.tuantha8203.ecommerce.app.shared.web.ApiValidationProblem;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,8 +72,8 @@ public class ProductController {
     @ApiResponse(responseCode = "409", description = "SKU đã tồn tại", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
-        Product created = productService.create(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.getId()).toUri();
+        ProductDocument created = productService.create(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(ProductResponse.from(created));
     }
 

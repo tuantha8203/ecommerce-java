@@ -1,76 +1,63 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.TypedQuery;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
+
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 /**
- * Câu JPQL được ghép từ các điều kiện có mặt. Giá trị luôn đi qua tham số (:name),
- * không bao giờ nối thẳng vào chuỗi → không có SQL injection.
+ * Như P15, nhưng trên MongoDB: skip/limit thay cho OFFSET/LIMIT, {_id: {$gt: …}} thay cho WHERE id > ?.
  */
 @Repository
 class ProductSearchRepository {
 
-    private final EntityManager entityManager;
+    private static final Sort BY_ID = Sort.by("id"); // Spring Data dịch "id" thành "_id"
 
-    ProductSearchRepository(EntityManager entityManager) {
-        this.entityManager = entityManager;
+    private final MongoTemplate mongo;
+
+    ProductSearchRepository(MongoTemplate mongo) {
+        this.mongo = mongo;
     }
 
     /**
-     * OFFSET: database đọc (page * size) dòng đầu rồi bỏ đi, sau đó mới lấy size dòng.
+     * skip vẫn phải đi qua (page * size) mục trong index rồi bỏ đi: cùng vấn đề với OFFSET (P15).
      */
-    List<Product> findPage(ProductFilter filter, int page, int size) {
-        Map<String, Object> params = new HashMap<>();
-        String jpql = "select p from Product p" + where(filter, null, params) + " order by p.id";
-        TypedQuery<Product> query = entityManager.createQuery(jpql, Product.class);
-        params.forEach(query::setParameter);
-        return query.setFirstResult(page * size).setMaxResults(size).getResultList();
+    List<ProductDocument> findPage(ProductFilter filter, int page, int size) {
+        Query query = query(criteria(filter, null)).with(BY_ID).skip((long) page * size).limit(size);
+        return mongo.find(query, ProductDocument.class);
     }
 
     long count(ProductFilter filter) {
-        Map<String, Object> params = new HashMap<>();
-        String jpql = "select count(p) from Product p" + where(filter, null, params);
-        TypedQuery<Long> query = entityManager.createQuery(jpql, Long.class);
-        params.forEach(query::setParameter);
-        return query.getSingleResult();
+        return mongo.count(query(criteria(filter, null)), ProductDocument.class);
     }
 
-    /**
-     * KEYSET: WHERE id > :afterId ORDER BY id LIMIT n → index nhảy thẳng tới vị trí, không đọc thừa.
-     */
-    List<Product> findAfter(ProductFilter filter, Long afterId, int limit) {
-        Map<String, Object> params = new HashMap<>();
-        String jpql = "select p from Product p" + where(filter, afterId, params) + " order by p.id";
-        TypedQuery<Product> query = entityManager.createQuery(jpql, Product.class);
-        params.forEach(query::setParameter);
-        return query.setMaxResults(limit).getResultList();
+    List<ProductDocument> findAfter(ProductFilter filter, Long afterId, int limit) {
+        return mongo.find(query(criteria(filter, afterId)).with(BY_ID).limit(limit), ProductDocument.class);
     }
 
-    private static String where(ProductFilter filter, Long afterId, Map<String, Object> params) {
-        List<String> conditions = new ArrayList<>();
+    private static Criteria criteria(ProductFilter filter, Long afterId) {
+        List<Criteria> conditions = new ArrayList<>();
         if (filter.categoryId() != null) {
-            conditions.add("p.category.id = :categoryId"); // dùng thẳng cột category_id, không JOIN
-            params.put("categoryId", filter.categoryId());
+            conditions.add(where("category.id").is(filter.categoryId())); // → "category._id" trong MongoDB
         }
         if (filter.minPrice() != null) {
-            conditions.add("p.price >= :minPrice");
-            params.put("minPrice", filter.minPrice());
+            conditions.add(where("price").gte(filter.minPrice()));
         }
         if (filter.maxPrice() != null) {
-            conditions.add("p.price <= :maxPrice");
-            params.put("maxPrice", filter.maxPrice());
+            conditions.add(where("price").lte(filter.maxPrice()));
         }
         if (afterId != null) {
-            conditions.add("p.id > :afterId");
-            params.put("afterId", afterId);
+            conditions.add(where("id").gt(afterId));
         }
-        return conditions.isEmpty() ? "" : " where " + String.join(" and ", conditions);
+        return conditions.isEmpty() ? new Criteria() : new Criteria().andOperator(conditions);
     }
 }
