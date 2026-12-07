@@ -29,6 +29,14 @@ public class MongoSequenceGenerator {
         return counter.value();
     }
 
+    /**
+     * Đảm bảo bộ đếm ít nhất bằng value (dùng sau khi chép dữ liệu có sẵn id).
+     * $max chỉ ghi khi value lớn hơn giá trị hiện có: không bao giờ làm bộ đếm lùi lại.
+     */
+    public void advanceTo(String sequenceName, long value) {
+        mongo.upsert(query(where("_id").is(sequenceName)), new Update().max("value", value), Counter.class);
+    }
+
     @Document(collection = "counters")
     public record Counter(@Id String id, long value) {
     }
