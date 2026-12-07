@@ -44,7 +44,7 @@ class ProductSearchRepository {
         return mongo.find(query(criteria(filter, afterId)).with(BY_ID).limit(limit), ProductDocument.class);
     }
 
-    private static Criteria criteria(ProductFilter filter, Long afterId) {
+    static Criteria criteria(ProductFilter filter, Long afterId) {
         List<Criteria> conditions = new ArrayList<>();
         if (filter.categoryId() != null) {
             conditions.add(where("category.id").is(filter.categoryId())); // → "category._id" trong MongoDB
@@ -57,6 +57,9 @@ class ProductSearchRepository {
         }
         if (afterId != null) {
             conditions.add(where("id").gt(afterId));
+        }
+        if (filter.brand() != null) {
+            conditions.add(where("brand").is(filter.brand()));
         }
         return conditions.isEmpty() ? new Criteria() : new Criteria().andOperator(conditions);
     }

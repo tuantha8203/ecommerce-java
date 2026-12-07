@@ -12,8 +12,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
- * Không còn @Transactional: mỗi thao tác ghi đúng MỘT document, và ghi một document trong MongoDB là nguyên tử.
- * (@Transactional ở đây sẽ dùng transaction manager của JPA, không có tác dụng gì với Mongo.)
+ * Không có @Transactional: mỗi thao tác ghi đúng MỘT document, và ghi một document trong MongoDB là nguyên tử.
  */
 @Service
 public class ProductService {
@@ -21,13 +20,15 @@ public class ProductService {
     private final ProductDocumentRepository products;
     private final CategoryDocumentRepository categories;
     private final ProductSearchRepository searchRepository;
+    private final ProductFacetsRepository facetsRepository;
     private final MongoSequenceGenerator sequences;
     private final Clock clock;
 
-    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, MongoSequenceGenerator sequences, Clock clock) {
+    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, MongoSequenceGenerator sequences, Clock clock) {
         this.products = products;
         this.categories = categories;
         this.searchRepository = searchRepository;
+        this.facetsRepository = facetsRepository;
         this.sequences = sequences;
         this.clock = clock;
     }
@@ -49,6 +50,10 @@ public class ProductService {
         return new ProductSlice(items.stream().map(ProductResponse::from).toList(), nextCursor);
     }
 
+    public ProductFacets facets(ProductFacetsQuery query) {
+        return facetsRepository.facets(query.filter());
+    }
+
     public ProductDocument getById(Long id) {
         return products.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
     }
@@ -57,15 +62,16 @@ public class ProductService {
      * insert (không phải save): không bao giờ ghi đè document có sẵn. SKU trùng → DuplicateKeyException → 409.
      */
     public ProductDocument create(ProductRequest request) {
-        return products.insert(new ProductDocument(sequences.next("products"), request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), clock.instant()));
+        return products.insert(new ProductDocument(sequences.next("products"), request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), clock.instant(), request.brand(), null));
     }
 
     /**
-     * Document bất biến: tạo bản mới với cùng id rồi save = thay thế toàn bộ (đúng nghĩa PUT).
+     * PUT thay thế toàn bộ những gì client gửi. rating KHÔNG do client gửi: phải mang từ bản hiện tại sang,
+     * nếu không save() ghi đè cả document sẽ xoá mất điểm đánh giá.
      */
     public ProductDocument update(Long id, ProductRequest request) {
         ProductDocument current = getById(id);
-        return products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt()));
+        return products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating()));
     }
 
     public void delete(Long id) {
