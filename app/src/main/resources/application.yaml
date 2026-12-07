@@ -12,6 +12,10 @@ spring:
       ddl-auto: validate
     # Tắt Open Session In View: không cho truy vấn database lén chạy trong lúc ghi response
     open-in-view: false
+    properties:
+      # Fetch join một collection + LIMIT → Hibernate phải tải hết rồi cắt trong bộ nhớ.
+      # Mặc định chỉ log WARN; bật lên để nó ném lỗi ngay.
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
 
 springdoc:
   override-with-generic-response: false
