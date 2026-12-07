@@ -30,7 +30,7 @@ class HexagonalArchitectureTest {
     @Test
     @DisplayName("application không biết adapter, JPA, Hibernate, web, Spring Data hay module catalog")
     void applicationDoesNotKnowInfrastructure() {
-        noClasses().that().resideInAPackage(ORDER + ".application..").should().dependOnClassesThat().resideInAnyPackage(ORDER + ".adapter..", "jakarta.persistence..", "org.hibernate..", "org.springframework.web..", "org.springframework.data..", "io.github.tuantha8203.ecommerce.app.catalog..").check(CLASSES);
+        noClasses().that().resideInAPackage(ORDER + ".application..").should().dependOnClassesThat().resideInAnyPackage(ORDER + ".adapter..", "jakarta.persistence..", "org.hibernate..", "org.springframework.web..", "org.springframework.data..", "io.github.tuantha8203.ecommerce.app.catalog..", "io.github.tuantha8203.ecommerce.app.catalog..", "io.github.tuantha8203.ecommerce.app.inventory..").check(CLASSES);
     }
 
     @Test
