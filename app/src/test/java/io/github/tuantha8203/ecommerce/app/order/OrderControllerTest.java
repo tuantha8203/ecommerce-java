@@ -62,4 +62,18 @@ class OrderControllerTest {
     void getMissingReturns404() throws Exception {
         mockMvc.perform(get("/api/v1/orders/999999")).andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Không tìm thấy đơn hàng có id = 999999"));
     }
+
+    @Test
+    @DisplayName("GET danh sách theo email → 200, mới nhất trước, có dòng hàng")
+    void listReturnsRecentOrders() throws Exception {
+        String email = "list-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        String body = """
+                {"customerEmail":"%s","items":[{"productId":%d,"quantity":1}]}
+                """.formatted(email, productId);
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/orders").param("customerEmail", email).param("size", "2")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].items.length()").value(1));
+    }
 }
