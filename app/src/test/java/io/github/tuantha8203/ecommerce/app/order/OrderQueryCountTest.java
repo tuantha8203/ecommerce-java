@@ -9,6 +9,10 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import jakarta.persistence.EntityManagerFactory;
 
 import java.math.BigDecimal;
@@ -27,9 +31,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * KHÔNG @Transactional: phải đọc từ một persistence context mới, giống request thật.
- * Nếu dùng chung transaction với lúc tạo đơn, mọi thứ đã nằm sẵn trong cache cấp 1 và không có SQL nào để đếm.
- * Hibernate Statistics chỉ đếm câu SQL tới PostgreSQL; lần đọc sản phẩm từ MongoDB khi TẠO đơn không bị tính.
+ * KHÔNG @Transactional: đọc từ persistence context mới, giống request thật.
+ * Từ P21 việc đổi entity → domain cũng đọc items: @BatchSize vẫn giữ tổng số câu SQL ≤ 2.
  */
 @IntegrationTest
 @DisplayName("Số câu SQL khi đọc đơn hàng")
@@ -38,7 +41,10 @@ class OrderQueryCountTest {
     private static final int ORDERS = 5;
 
     @Autowired
-    OrderService orderService;
+    PlaceOrderUseCase placeOrder;
+
+    @Autowired
+    FindOrdersUseCase findOrders;
 
     @Autowired
     ProductDocumentRepository products;
@@ -68,7 +74,7 @@ class OrderQueryCountTest {
         productB = products.insert(new ProductDocument(sequences.next("products"), "NB-" + suffix, "B", null, new BigDecimal("50000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
 
         for (int i = 0; i < ORDERS; i++) {
-            orderService.create(new CreateOrderRequest(email, List.of(new CreateOrderRequest.Line(productA, 1), new CreateOrderRequest.Line(productB, 2))));
+            placeOrder.placeOrder(new PlaceOrderCommand(email, List.of(new PlaceOrderCommand.Line(productA, 1), new PlaceOrderCommand.Line(productB, 2))));
         }
     }
 
@@ -86,24 +92,24 @@ class OrderQueryCountTest {
         Statistics statistics = statistics();
         statistics.clear();
 
-        List<OrderResponse> orders = orderService.findRecent(new OrderListQuery(email, 20));
+        List<Order> orders = findOrders.findRecent(email, 20);
 
         assertThat(orders).hasSize(ORDERS);
-        assertThat(orders).allSatisfy(order -> assertThat(order.items()).hasSize(2));
-        assertThat(orders).extracting(OrderResponse::id).isSortedAccordingTo((a, b) -> Long.compare(b, a));
+        assertThat(orders).allSatisfy(order -> assertThat(order.lines()).hasSize(2));
+        assertThat(orders).extracting(Order::id).isSortedAccordingTo((a, b) -> Long.compare(b, a));
         assertThat(statistics.getPrepareStatementCount()).as("số câu SQL khi liệt kê %d đơn", ORDERS).isLessThanOrEqualTo(2);
     }
 
     @Test
     @DisplayName("một đơn kèm dòng hàng: đúng 1 câu SQL (LEFT JOIN)")
     void singleOrderWithItemsUsesOneQuery() {
-        Long orderId = orderService.findRecent(new OrderListQuery(email, 1)).getFirst().id();
+        Long orderId = findOrders.findRecent(email, 1).getFirst().id();
         Statistics statistics = statistics();
         statistics.clear();
 
-        OrderResponse order = orderService.getById(orderId);
+        Order order = findOrders.getById(orderId);
 
-        assertThat(order.items()).hasSize(2);
+        assertThat(order.lines()).hasSize(2);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
     }
 
