@@ -40,6 +40,10 @@ catalog:
     # Lưới an toàn cho thay đổi không đi qua API (job tính điểm đánh giá, sửa tay trong mongosh…)
     product-ttl: 10m
 
+cart:
+  # Gia hạn ở mỗi lần ghi (sliding): giỏ không ai đụng tới trong 30 ngày thì Redis tự xoá
+  ttl: 30d
+
 management:
   endpoints:
     web:

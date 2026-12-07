@@ -1,8 +1,10 @@
 /**
- * Module Cart: hiện là demo tính giá giỏ hàng từ các plan đầu (InMemoryProductPriceRepository).
- * P25 sẽ làm giỏ hàng thật bằng Redis; khi đó cart sẽ lấy giá qua ProductLookup và thêm "catalog" vào đây.
+ * Module Cart: giỏ hàng lưu trong Redis (HASH cart:{customerId}, TTL 30 ngày, gia hạn mỗi lần ghi).
+ * Redis giữ dữ liệu GỐC của giỏ (không phải cache): cần AOF và chính sách eviction không xoá giỏ.
+ * - catalog: lấy tên và giá HIỆN TẠI qua ProductLookup.
+ * - shared: ResourceNotFoundException cho 404.
  */
-@ApplicationModule(displayName = "Cart", allowedDependencies = {})
+@ApplicationModule(displayName = "Cart", allowedDependencies = {"catalog", "shared"})
 package io.github.tuantha8203.ecommerce.app.cart;
 
 import org.springframework.modulith.ApplicationModule;
