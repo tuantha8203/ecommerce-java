@@ -12,8 +12,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import java.net.URI;
-import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,11 +40,20 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @Operation(summary = "Liệt kê sản phẩm", description = "Trả về toàn bộ sản phẩm, sắp theo id. Chưa phân trang (P15).")
-    @ApiResponse(responseCode = "200", description = "Danh sách sản phẩm")
     @GetMapping
-    public List<ProductResponse> list() {
-        return productService.findAll().stream().map(ProductResponse::from).toList();
+    @Operation(summary = "Danh sách sản phẩm (phân trang offset)", description = "Có tổng số trang. Trang càng sâu càng chậm; để duyệt hết danh sách dùng /scroll.")
+    @ApiResponse(responseCode = "200", description = "Một trang sản phẩm")
+    @ApiResponse(responseCode = "400", description = "Tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    public ProductPage list(@Valid @ParameterObject ProductPageQuery query) {
+        return productService.findPage(query);
+    }
+
+    @GetMapping("/scroll")
+    @Operation(summary = "Danh sách sản phẩm (phân trang keyset)", description = "Truyền nextCursor của trang trước vào ?after=. Nhanh như nhau ở mọi vị trí, không có tổng số.")
+    @ApiResponse(responseCode = "200", description = "Một đoạn sản phẩm")
+    @ApiResponse(responseCode = "400", description = "Tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    public ProductSlice scroll(@Valid @ParameterObject ProductScrollQuery query) {
+        return productService.scroll(query);
     }
 
     @Operation(summary = "Xem một sản phẩm")

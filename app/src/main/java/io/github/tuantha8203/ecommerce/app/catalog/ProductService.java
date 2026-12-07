@@ -2,7 +2,6 @@ package io.github.tuantha8203.ecommerce.app.catalog;
 
 import java.util.List;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,14 +10,37 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ProductSearchRepository searchRepository;
 
-    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository, ProductSearchRepository searchRepository) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.searchRepository = searchRepository;
     }
 
-    public List<Product> findAll() {
-        return productRepository.findAll(Sort.by("id"));
+    /**
+     * Offset: 2 câu query (dữ liệu + COUNT), cùng một transaction để hai con số nhất quán.
+     */
+    @Transactional(readOnly = true)
+    public ProductPage findPage(ProductPageQuery query) {
+        int page = query.pageOrDefault();
+        int size = query.sizeOrDefault();
+        List<Product> products = searchRepository.findPage(query.filter(), page, size);
+        long total = searchRepository.count(query.filter());
+        return ProductPage.of(products, page, size, total);
+    }
+
+    /**
+     * Keyset: lấy size + 1 dòng. Có dòng thừa nghĩa là còn trang sau, không cần COUNT.
+     */
+    @Transactional(readOnly = true)
+    public ProductSlice scroll(ProductScrollQuery query) {
+        int size = query.sizeOrDefault();
+        List<Product> rows = searchRepository.findAfter(query.filter(), query.after(), size + 1);
+        boolean hasNext = rows.size() > size;
+        List<Product> items = hasNext ? rows.subList(0, size) : rows;
+        Long nextCursor = hasNext ? items.getLast().getId() : null;
+        return new ProductSlice(items.stream().map(ProductResponse::from).toList(), nextCursor);
     }
 
     public Product getById(Long id) {
