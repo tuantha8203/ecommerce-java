@@ -15,6 +15,24 @@
     <description>Ứng dụng chính (sẽ thành Spring Boot app ở P03)</description>
 
     <dependencies>
+        <!-- Annotation @ApplicationModule trong package-info.java: chỉ là annotation, không kéo theo runtime -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-api</artifactId>
+        </dependency>
+        <!-- ApplicationModules.verify() -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Documenter: sinh sơ đồ và tài liệu module -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-docs</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
