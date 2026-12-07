@@ -10,7 +10,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import java.net.URI;
+import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,5 +53,13 @@ public class OrderController {
     @ApiResponse(responseCode = "404", description = "Không có đơn với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     public OrderResponse getById(@PathVariable Long id) {
         return orderService.getById(id);
+    }
+
+    @GetMapping
+    @Operation(summary = "Các đơn gần nhất của một khách hàng", description = "Mới nhất trước, kèm dòng hàng.")
+    @ApiResponse(responseCode = "200", description = "Danh sách đơn")
+    @ApiResponse(responseCode = "400", description = "Tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    public List<OrderResponse> list(@Valid @ParameterObject OrderListQuery query) {
+        return orderService.findRecent(query);
     }
 }

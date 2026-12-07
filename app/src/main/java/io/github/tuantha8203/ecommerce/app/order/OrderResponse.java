@@ -16,7 +16,7 @@ public record OrderResponse(Long id, String customerEmail, BigDecimal total, Lis
         }
     }
 
-    static OrderResponse from(Order order, List<OrderItem> items) {
-        return new OrderResponse(order.getId(), order.getCustomerEmail(), order.getTotalAmount(), items.stream().map(Item::from).toList());
+    static OrderResponse from(Order order) {
+        return new OrderResponse(order.getId(), order.getCustomerEmail(), order.getTotalAmount(), order.getItems().stream().map(Item::from).toList());
     }
 }
