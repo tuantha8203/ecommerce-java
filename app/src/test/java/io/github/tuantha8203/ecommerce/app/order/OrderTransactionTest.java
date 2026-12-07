@@ -10,6 +10,9 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
 
 import java.math.BigDecimal;
@@ -26,9 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * CỐ Ý KHÔNG có @Transactional ở đây: test phải nhìn database SAU KHI transaction của service
- * đã commit hoặc rollback thật. Vì vậy phải tự dọn dữ liệu trong @AfterEach.
- * Sản phẩm nằm ở MongoDB (P18), đơn hàng nằm ở PostgreSQL.
+ * CỐ Ý KHÔNG có @Transactional: test nhìn database SAU KHI transaction của use case đã commit/rollback thật.
+ * Từ P21 test gọi qua port vào (PlaceOrderUseCase), giống adapter REST.
  */
 @IntegrationTest
 @DisplayName("Transaction khi tạo đơn")
@@ -37,7 +39,7 @@ class OrderTransactionTest {
     private static final long MISSING_PRODUCT_ID = 999_999L;
 
     @Autowired
-    OrderService orderService;
+    PlaceOrderUseCase placeOrder;
 
     @Autowired
     ProductDocumentRepository products;
@@ -48,9 +50,6 @@ class OrderTransactionTest {
     @Autowired
     MongoSequenceGenerator sequences;
 
-    /**
-     * Đọc thẳng PostgreSQL bằng SQL, không qua persistence context của JPA.
-     */
     @Autowired
     JdbcClient jdbc;
 
@@ -74,9 +73,9 @@ class OrderTransactionTest {
     }
 
     @Test
-    @DisplayName("đơn hợp lệ: 1 dòng orders, đủ order_items, tổng tiền đã được UPDATE")
+    @DisplayName("đơn hợp lệ: 1 dòng orders, đủ order_items, tổng tiền đúng trong database")
     void validOrderIsCommitted() {
-        OrderResponse order = orderService.create(request(new CreateOrderRequest.Line(productId, 2), new CreateOrderRequest.Line(productId, 1)));
+        Order order = placeOrder.placeOrder(command(new PlaceOrderCommand.Line(productId, 2), new PlaceOrderCommand.Line(productId, 1)));
 
         assertThat(order.total()).isEqualByComparingTo("300000");
         assertThat(countOrders()).isEqualTo(1);
@@ -86,29 +85,29 @@ class OrderTransactionTest {
     }
 
     @Test
-    @DisplayName("dòng thứ 2 lỗi: không còn orders hay order_items nào (rollback toàn bộ)")
-    void failureMidwayRollsBackEverything() {
-        CreateOrderRequest request = request(new CreateOrderRequest.Line(productId, 1), new CreateOrderRequest.Line(MISSING_PRODUCT_ID, 1));
+    @DisplayName("dòng thứ 2 lỗi: không còn orders hay order_items nào")
+    void failureMidwayLeavesNothing() {
+        PlaceOrderCommand command = command(new PlaceOrderCommand.Line(productId, 1), new PlaceOrderCommand.Line(MISSING_PRODUCT_ID, 1));
 
-        assertThatThrownBy(() -> orderService.create(request)).isInstanceOf(ResourceNotFoundException.class).hasMessageContaining(String.valueOf(MISSING_PRODUCT_ID));
+        assertThatThrownBy(() -> placeOrder.placeOrder(command)).isInstanceOf(ResourceNotFoundException.class).hasMessageContaining(String.valueOf(MISSING_PRODUCT_ID));
 
         assertThat(countOrders()).isZero();
         assertThat(countItems()).isZero();
     }
 
     @Test
-    @DisplayName("REQUIRES_NEW: bản ghi audit vẫn còn dù đơn bị rollback")
-    void auditSurvivesRollback() {
-        CreateOrderRequest request = request(new CreateOrderRequest.Line(MISSING_PRODUCT_ID, 1));
+    @DisplayName("REQUIRES_NEW: bản ghi audit vẫn còn dù đặt hàng thất bại")
+    void auditSurvivesFailure() {
+        PlaceOrderCommand command = command(new PlaceOrderCommand.Line(MISSING_PRODUCT_ID, 1));
 
-        assertThatThrownBy(() -> orderService.create(request)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> placeOrder.placeOrder(command)).isInstanceOf(ResourceNotFoundException.class);
 
         assertThat(countOrders()).isZero();
         assertThat(jdbc.sql("select count(*) from order_audit_log where customer_email = :email").param("email", email).query(Long.class).single()).isEqualTo(1);
     }
 
-    private CreateOrderRequest request(CreateOrderRequest.Line... lines) {
-        return new CreateOrderRequest(email, List.of(lines));
+    private PlaceOrderCommand command(PlaceOrderCommand.Line... lines) {
+        return new PlaceOrderCommand(email, List.of(lines));
     }
 
     private long countOrders() {

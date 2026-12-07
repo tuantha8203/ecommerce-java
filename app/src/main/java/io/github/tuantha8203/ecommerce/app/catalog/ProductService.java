@@ -4,6 +4,7 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.*;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -57,12 +58,18 @@ public class ProductService {
      */
     public ProductSearchResult search(ProductSearchQuery query) {
         String normalized = SearchText.normalize(query.q());
-        return new ProductSearchResult(normalized,
-                textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
+        return new ProductSearchResult(normalized, textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
     }
 
     public ProductDocument getById(Long id) {
         return products.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+    }
+
+    /**
+     * Cho module khác hỏi sản phẩm mà không phải bắt exception.
+     */
+    public Optional<ProductDocument> findById(Long id) {
+        return products.findById(id);
     }
 
     /**

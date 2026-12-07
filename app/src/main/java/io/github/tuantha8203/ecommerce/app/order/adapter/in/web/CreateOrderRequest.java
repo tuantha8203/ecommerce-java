@@ -1,5 +1,6 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -21,5 +22,12 @@ public record CreateOrderRequest(
     @Schema(name = "CreateOrderLine", description = "Một dòng hàng")
     public record Line(@Schema(example = "1") @NotNull Long productId,
                        @Schema(example = "2") @NotNull @Positive @Max(1000) Integer quantity) {
+    }
+
+    /**
+     * Adapter đổi dữ liệu của web thành dữ liệu của use case.
+     */
+    PlaceOrderCommand toCommand() {
+        return new PlaceOrderCommand(customerEmail, items.stream().map(line -> new PlaceOrderCommand.Line(line.productId(), line.quantity())).toList());
     }
 }

@@ -15,6 +15,12 @@
     <description>Ứng dụng chính (sẽ thành Spring Boot app ở P03)</description>
 
     <dependencies>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Không ghi version: lấy từ dependencyManagement của parent -->
         <dependency>
             <groupId>io.github.tuantha8203</groupId>

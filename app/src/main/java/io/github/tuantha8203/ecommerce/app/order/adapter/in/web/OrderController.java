@@ -1,5 +1,8 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.shared.web.ApiProblem;
 import io.github.tuantha8203.ecommerce.app.shared.web.ApiValidationProblem;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,6 +26,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+/**
+ * Adapter vào: dịch HTTP ↔ use case. Chỉ biết các port vào, không biết service cụ thể hay JPA.
+ */
 @RestController
 @RequestMapping("/api/v1/orders")
 @Tag(name = "Orders", description = "Đặt hàng")
@@ -30,10 +36,12 @@ public class OrderController {
 
     private static final String PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
-    private final OrderService orderService;
+    private final PlaceOrderUseCase placeOrder;
+    private final FindOrdersUseCase findOrders;
 
-    public OrderController(OrderService orderService) {
-        this.orderService = orderService;
+    public OrderController(PlaceOrderUseCase placeOrder, FindOrdersUseCase findOrders) {
+        this.placeOrder = placeOrder;
+        this.findOrders = findOrders;
     }
 
     @PostMapping
@@ -42,17 +50,9 @@ public class OrderController {
     @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
     @ApiResponse(responseCode = "404", description = "Có sản phẩm không tồn tại", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     public ResponseEntity<OrderResponse> create(@Valid @RequestBody CreateOrderRequest request, UriComponentsBuilder uriBuilder) {
-        OrderResponse created = orderService.create(request);
-        URI location = uriBuilder.path("/api/v1/orders/{id}").buildAndExpand(created.id()).toUri();
-        return ResponseEntity.created(location).body(created);
-    }
-
-    @GetMapping("/{id}")
-    @Operation(summary = "Xem một đơn hàng")
-    @ApiResponse(responseCode = "200", description = "Tìm thấy")
-    @ApiResponse(responseCode = "404", description = "Không có đơn với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
-    public OrderResponse getById(@PathVariable Long id) {
-        return orderService.getById(id);
+        Order order = placeOrder.placeOrder(request.toCommand());
+        URI location = uriBuilder.path("/api/v1/orders/{id}").buildAndExpand(order.id()).toUri();
+        return ResponseEntity.created(location).body(OrderResponse.from(order));
     }
 
     @GetMapping
@@ -60,6 +60,14 @@ public class OrderController {
     @ApiResponse(responseCode = "200", description = "Danh sách đơn")
     @ApiResponse(responseCode = "400", description = "Tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
     public List<OrderResponse> list(@Valid @ParameterObject OrderListQuery query) {
-        return orderService.findRecent(query);
+        return findOrders.findRecent(query.customerEmail(), query.sizeOrDefault()).stream().map(OrderResponse::from).toList();
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Xem một đơn hàng")
+    @ApiResponse(responseCode = "200", description = "Tìm thấy")
+    @ApiResponse(responseCode = "404", description = "Không có đơn với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    public OrderResponse getById(@PathVariable Long id) {
+        return OrderResponse.from(findOrders.getById(id));
     }
 }

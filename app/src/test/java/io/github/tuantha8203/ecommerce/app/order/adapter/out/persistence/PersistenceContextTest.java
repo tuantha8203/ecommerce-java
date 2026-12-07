@@ -1,12 +1,15 @@
-package io.github.tuantha8203.ecommerce.app.order;
+package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
+import io.github.tuantha8203.ecommerce.app.order.domain.Order;
+import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceUnitUtil;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Bài học P11 (persistence context), từ P18 minh hoạ trên Order vì catalog đã sang MongoDB.
+ * Bài học P11 (persistence context). Từ P21 nằm ở adapter persistence: chỉ adapter còn biết JPA.
  */
 @IntegrationTest
 @Transactional
@@ -27,28 +30,24 @@ class PersistenceContextTest {
     EntityManager entityManager;
 
     @Autowired
-    OrderRepository orderRepository;
-
-    @Autowired
-    OrderItemRepository orderItemRepository;
+    OrderJpaRepository orderJpaRepository;
 
     Long orderId;
 
     @BeforeEach
     void createOrder() {
-        Order order = orderRepository.save(new Order("pc-" + UUID.randomUUID() + "@example.com"));
-        orderItemRepository.save(new OrderItem(order, 1L, "PC-SKU", new BigDecimal("150000"), 1));
-        orderId = order.getId();
+        Order order = Order.place("pc-" + UUID.randomUUID() + "@example.com", List.of(new OrderLine(1L, "PC-SKU", new BigDecimal("150000"), 1)));
+        orderId = orderJpaRepository.save(OrderEntity.fromDomain(order)).getId(); // cascade lưu luôn dòng hàng
 
-        entityManager.flush(); // ghi mọi thay đổi đang chờ xuống database
-        entityManager.clear(); // xoá persistence context: lần đọc sau buộc phải SELECT lại
+        entityManager.flush();
+        entityManager.clear();
     }
 
     @Test
     @DisplayName("đọc 2 lần cùng id → cùng một object, chỉ 1 câu SELECT (cache cấp 1)")
     void sameInstanceWithinPersistenceContext() {
-        Order first = entityManager.find(Order.class, orderId);
-        Order second = entityManager.find(Order.class, orderId);
+        OrderEntity first = entityManager.find(OrderEntity.class, orderId);
+        OrderEntity second = entityManager.find(OrderEntity.class, orderId);
 
         assertThat(second).isSameAs(first);
     }
@@ -56,19 +55,19 @@ class PersistenceContextTest {
     @Test
     @DisplayName("sửa entity đang được quản lý → tự UPDATE khi flush, không cần save()")
     void dirtyCheckingWritesChangesWithoutSave() {
-        entityManager.find(Order.class, orderId).changeTotal(new BigDecimal("199000"));
+        entityManager.find(OrderEntity.class, orderId).changeTotal(new BigDecimal("199000"));
 
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(entityManager.find(Order.class, orderId).getTotalAmount()).isEqualByComparingTo("199000");
+        assertThat(entityManager.find(OrderEntity.class, orderId).getTotalAmount()).isEqualByComparingTo("199000");
     }
 
     @Test
     @DisplayName("items LAZY: chỉ được nạp khi thật sự đọc tới")
     void itemsAreLoadedLazily() {
         PersistenceUnitUtil util = entityManager.getEntityManagerFactory().getPersistenceUnitUtil();
-        Order order = entityManager.find(Order.class, orderId);
+        OrderEntity order = entityManager.find(OrderEntity.class, orderId);
 
         assertThat(util.isLoaded(order, "items")).isFalse();
 
