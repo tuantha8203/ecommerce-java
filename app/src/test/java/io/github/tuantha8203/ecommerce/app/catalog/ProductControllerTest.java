@@ -57,11 +57,11 @@ class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("GET danh sách → 200, là một mảng")
+    @DisplayName("GET danh sách → 200, là một trang có items")
     void listReturns200() throws Exception {
         createProduct();
 
-        mockMvc.perform(get(PRODUCTS)).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        mockMvc.perform(get(PRODUCTS)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.size").value(20));
     }
 
     @Test
