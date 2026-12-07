@@ -57,6 +57,14 @@ public class ProductController {
         return productService.scroll(query);
     }
 
+    @GetMapping("/facets")
+    @Operation(summary = "Đếm sản phẩm theo danh mục, thương hiệu, khoảng giá và điểm đánh giá", description = "Một aggregation pipeline ($match + $facet) trên tập sản phẩm khớp bộ lọc.")
+    @ApiResponse(responseCode = "200", description = "Kết quả đếm")
+    @ApiResponse(responseCode = "400", description = "Tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    public ProductFacets facets(@Valid @ParameterObject ProductFacetsQuery query) {
+        return productService.facets(query);
+    }
+
     @Operation(summary = "Xem một sản phẩm")
     @ApiResponse(responseCode = "200", description = "Tìm thấy")
     @ApiResponse(responseCode = "404", description = "Không có sản phẩm với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))

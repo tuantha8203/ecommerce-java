@@ -26,5 +26,8 @@ class CatalogMongoIndexes implements InitializingBean {
         // Giống P17: so sánh bằng (category.id) trước, khoảng (price) sau
         mongo.indexOps(ProductDocument.class).createIndex(new Index().on("category.id", Direction.ASC).on("price", Direction.ASC).named("ix_products_category_id_price"));
         mongo.indexOps(CategoryDocument.class).createIndex(new Index().on("slug", Direction.ASC).unique().named("uk_categories_slug"));
+
+        // Tính lại điểm theo từng sản phẩm, và sau này lấy đánh giá của một sản phẩm
+        mongo.indexOps(ReviewDocument.class).createIndex(new Index().on("productId", Direction.ASC).named("ix_reviews_product_id"));
     }
 }
