@@ -12,6 +12,7 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
 
@@ -77,7 +78,7 @@ class OrderTransactionTest {
     void validOrderIsCommitted() {
         Order order = placeOrder.placeOrder(command(new PlaceOrderCommand.Line(productId, 2), new PlaceOrderCommand.Line(productId, 1)));
 
-        assertThat(order.total()).isEqualByComparingTo("300000");
+        assertThat(order.total()).isEqualTo(Money.vnd(300_000));
         assertThat(countOrders()).isEqualTo(1);
         assertThat(countItems()).isEqualTo(2);
         BigDecimal totalInDatabase = jdbc.sql("select total_amount from orders where id = :id").param("id", order.id()).query(BigDecimal.class).single();

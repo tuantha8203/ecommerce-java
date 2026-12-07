@@ -3,6 +3,7 @@ package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
+import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import jakarta.persistence.EntityManager;
@@ -36,7 +37,7 @@ class PersistenceContextTest {
 
     @BeforeEach
     void createOrder() {
-        Order order = Order.place("pc-" + UUID.randomUUID() + "@example.com", List.of(new OrderLine(1L, "PC-SKU", new BigDecimal("150000"), 1)));
+        Order order = Order.place("pc-" + UUID.randomUUID() + "@example.com", List.of(new OrderLine(1L, "PC-SKU", Money.vnd(150_000), 1)));
         orderId = orderJpaRepository.save(OrderEntity.fromDomain(order)).getId(); // cascade lưu luôn dòng hàng
 
         entityManager.flush();
