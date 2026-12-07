@@ -1,10 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.*;
 
 import java.time.Clock;
 import java.util.List;
@@ -21,14 +17,16 @@ public class ProductService {
     private final CategoryDocumentRepository categories;
     private final ProductSearchRepository searchRepository;
     private final ProductFacetsRepository facetsRepository;
+    private final ProductTextSearchRepository textSearchRepository;
     private final MongoSequenceGenerator sequences;
     private final Clock clock;
 
-    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, MongoSequenceGenerator sequences, Clock clock) {
+    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, ProductTextSearchRepository textSearchRepository, MongoSequenceGenerator sequences, Clock clock) {
         this.products = products;
         this.categories = categories;
         this.searchRepository = searchRepository;
         this.facetsRepository = facetsRepository;
+        this.textSearchRepository = textSearchRepository;
         this.sequences = sequences;
         this.clock = clock;
     }
@@ -52,6 +50,15 @@ public class ProductService {
 
     public ProductFacets facets(ProductFacetsQuery query) {
         return facetsRepository.facets(query.filter());
+    }
+
+    /**
+     * Chuẩn hoá từ khoá theo ĐÚNG cách đã chuẩn hoá dữ liệu, rồi mới tìm.
+     */
+    public ProductSearchResult search(ProductSearchQuery query) {
+        String normalized = SearchText.normalize(query.q());
+        return new ProductSearchResult(normalized,
+                textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
     }
 
     public ProductDocument getById(Long id) {

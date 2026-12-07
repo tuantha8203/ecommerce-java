@@ -65,6 +65,14 @@ public class ProductController {
         return productService.facets(query);
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "Tìm kiếm toàn văn theo tên và mô tả", description = "Không phân biệt hoa thường và dấu (kể cả đ/d). Các từ được ghép bằng OR; " + "đặt trong \"…\" để tìm đúng cụm từ. Khớp ở tên được tính điểm gấp 5 lần khớp ở mô tả.")
+    @ApiResponse(responseCode = "200", description = "Kết quả, liên quan nhất trước")
+    @ApiResponse(responseCode = "400", description = "Thiếu từ khoá hoặc tham số không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    public ProductSearchResult search(@Valid @ParameterObject ProductSearchQuery query) {
+        return productService.search(query);
+    }
+
     @Operation(summary = "Xem một sản phẩm")
     @ApiResponse(responseCode = "200", description = "Tìm thấy")
     @ApiResponse(responseCode = "404", description = "Không có sản phẩm với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))

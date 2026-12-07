@@ -15,14 +15,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class CatalogAdminController {
 
     private final RatingSummaryService ratingSummaryService;
+    private final SearchFieldsService searchFieldsService;
 
-    public CatalogAdminController(RatingSummaryService ratingSummaryService) {
+    public CatalogAdminController(RatingSummaryService ratingSummaryService, SearchFieldsService searchFieldsService) {
         this.ratingSummaryService = ratingSummaryService;
+        this.searchFieldsService = searchFieldsService;
     }
 
     @PostMapping("/rating-summaries/rebuild")
     @Operation(summary = "Tính lại điểm đánh giá của mọi sản phẩm từ collection reviews")
     public Map<String, Long> rebuildRatingSummaries() {
         return Map.of("productsWithRating", ratingSummaryService.rebuildAll());
+    }
+
+    @PostMapping("/search-fields/rebuild")
+    @Operation(summary = "Tính lại trường tìm kiếm đã chuẩn hoá (search.name, search.description) cho mọi sản phẩm")
+    public Map<String, Long> rebuildSearchFields() {
+        return Map.of("modified", searchFieldsService.rebuildAll());
     }
 }
