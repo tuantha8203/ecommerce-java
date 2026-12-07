@@ -1,0 +1,65 @@
+package io.github.tuantha8203.ecommerce.app.order;
+
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.github.tuantha8203.ecommerce.app.IntegrationTest;
+import io.github.tuantha8203.ecommerce.app.catalog.Category;
+import io.github.tuantha8203.ecommerce.app.catalog.CategoryRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.Product;
+import io.github.tuantha8203.ecommerce.app.catalog.ProductRepository;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+@IntegrationTest
+@Transactional
+@DisplayName("OrderController")
+class OrderControllerTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    ProductRepository productRepository;
+
+    @Autowired
+    CategoryRepository categoryRepository;
+
+    Long productId;
+
+    @BeforeEach
+    void createProduct() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Category category = categoryRepository.findBySlug("ao").orElseThrow();
+        productId = productRepository.save(new Product("OC-" + suffix, "Ao test", null, new BigDecimal("150000"), category)).getId();
+    }
+
+    @Test
+    @DisplayName("POST hợp lệ → 201, Location, tổng tiền đúng")
+    void createReturns201() throws Exception {
+        String body = """
+                {"customerEmail":"khach@example.com","items":[{"productId":%d,"quantity":2}]}
+                """.formatted(productId);
+
+        mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated()).andExpect(header().string("Location", matchesPattern(".*/api/v1/orders/\\d+"))).andExpect(jsonPath("$.total").value(300000)).andExpect(jsonPath("$.items[0].sku").exists()).andExpect(jsonPath("$.items[0].lineTotal").value(300000));
+    }
+
+    @Test
+    @DisplayName("GET đơn không tồn tại → 404 Problem Details")
+    void getMissingReturns404() throws Exception {
+        mockMvc.perform(get("/api/v1/orders/999999")).andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Không tìm thấy đơn hàng có id = 999999"));
+    }
+}
