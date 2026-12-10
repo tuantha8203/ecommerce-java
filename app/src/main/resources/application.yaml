@@ -53,6 +53,20 @@ inventory:
   # pessimistic (ADR-003, mặc định) hoặc optimistic (P26). Đổi khi chạy: --inventory.locking=pessimistic
   locking: pessimistic
 
+orders:
+  expiry:
+    # Đơn PENDING giữ hàng quá lâu mà chưa thanh toán → tự huỷ, hàng quay lại để bán
+    hold-for: 15m
+    # Giây 0 mỗi phút (cron 6 trường của Spring). MỌI instance thức dậy cùng lúc → ShedLock chọn đúng một.
+    # "-" = tắt lịch (dùng trong test)
+    cron: "0 * * * * *"
+    # Job chạy chỉ vài ms: giữ khoá thêm 30s sau khi xong, để instance có đồng hồ lệch vài giây vẫn thấy khoá và bỏ qua
+    lock-at-least-for: PT30S
+    # Instance giữ khoá chết giữa chừng: sau 5 phút người khác được chạy
+    lock-at-most-for: PT5M
+    # Mỗi lượt huỷ tối đa bấy nhiêu đơn, phần còn lại để lượt sau
+    batch-size: 100
+
 shipping:
   # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
   quote-timeout: 500ms

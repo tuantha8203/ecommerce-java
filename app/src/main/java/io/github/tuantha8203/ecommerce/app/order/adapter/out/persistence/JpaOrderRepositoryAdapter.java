@@ -1,19 +1,24 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderExpiryStore;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderRepository;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cài đặt port OrderRepository bằng JPA: đổi domain ↔ entity ở ranh giới.
+ * Cài đặt port OrderRepository (và OrderExpiryStore, P33) bằng JPA: đổi domain ↔ entity ở ranh giới.
  */
 @Repository
-class JpaOrderRepositoryAdapter implements OrderRepository {
+class JpaOrderRepositoryAdapter implements OrderRepository, OrderExpiryStore {
+
+    private static final int MAX_ERROR_LENGTH = 500;
 
     private final OrderJpaRepository jpa;
 
@@ -46,5 +51,20 @@ class JpaOrderRepositoryAdapter implements OrderRepository {
     public List<Order> findRecentByCustomer(String customerEmail, int limit) {
         return jpa.findByCustomerEmailOrderByIdDesc(customerEmail, Limit.of(limit)).stream().map(OrderEntity::toDomain) // đọc items ở đây → @BatchSize nạp dòng hàng của mọi đơn trong 1 câu
                 .toList();
+    }
+
+    @Override
+    public List<Long> findExpirable(Instant cutoff, int limit) {
+        return jpa.findExpirableIds(cutoff, limit);
+    }
+
+    /**
+     * Transaction riêng: người gọi (job) không có transaction, và việc huỷ đơn vừa rollback.
+     */
+    @Override
+    @Transactional
+    public void markExpiryFailed(Long orderId, String reason, Instant at) {
+        String error = reason == null ? "(không có thông báo lỗi)" : reason;
+        jpa.markExpiryFailed(orderId, error.length() <= MAX_ERROR_LENGTH ? error : error.substring(0, MAX_ERROR_LENGTH), at);
     }
 }

@@ -17,6 +17,8 @@
     <properties>
         <!-- Test gắn @Tag("benchmark") KHÔNG chạy trong build thường. Chạy riêng: -DexcludedGroups= -Dtest=… -->
         <excludedGroups>benchmark</excludedGroups>
+        <!-- Không nằm trong BOM của Spring Boot nên phải tự ghi version. 7.x hỗ trợ Spring 7 / Boot 4 -->
+        <shedlock.version>7.10.1</shedlock.version>
     </properties>
 
     <dependencies>
@@ -132,6 +134,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- P33: khoá job @Scheduled giữa nhiều instance -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <!-- Khoá lưu trong PostgreSQL qua JdbcTemplate: không cần thêm hạ tầng nào -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
     </dependencies>
 
