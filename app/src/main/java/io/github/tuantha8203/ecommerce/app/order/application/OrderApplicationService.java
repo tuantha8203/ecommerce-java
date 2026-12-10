@@ -2,7 +2,9 @@ package io.github.tuantha8203.ecommerce.app.order.application;
 
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.IdempotencyStore;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderAuditLog;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderRepository;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.ProductCatalog;
@@ -12,6 +14,7 @@ import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -38,27 +41,37 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     private final ProductCatalog catalog;
     private final OrderAuditLog auditLog;
     private final StockReservation stock;
+    private final IdempotencyStore idempotency;
     private final TransactionTemplate transactions;
 
-    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, PlatformTransactionManager transactionManager) {
+    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalog = catalog;
         this.auditLog = auditLog;
         this.stock = stock;
+        this.idempotency = idempotency;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /**
      * KHÔNG @Transactional: lỗi tranh chấp làm hỏng transaction, nên vòng thử lại phải nằm NGOÀI transaction.
-     * ConcurrencyFailureException là lớp cha của: xung đột version (optimistic), hết thời gian chờ khoá
-     * và deadlock (pessimistic). Đều là lỗi TẠM THỜI: thử lại có thể thành công.
+     * Hai loại lỗi được thử lại:
+     * - ConcurrencyFailureException (xung đột version, chờ khoá quá lâu, deadlock): chờ rồi làm lại.
+     * - ConcurrentIdempotentRequestException (request trùng khoá đã commit trước): làm lại NGAY,
+     * lần sau sẽ tìm thấy khoá và trả lại đơn đã có.
      */
     @Override
-    public Order placeOrder(PlaceOrderCommand command) {
+    public PlaceOrderResult place(PlaceOrderCommand command) {
         auditLog.record(command.customerEmail(), "ORDER_REQUESTED"); // REQUIRES_NEW: một lần cho mỗi yêu cầu
+        String fingerprint = command.idempotencyKey() == null ? null : RequestFingerprint.of(command);
         for (int attempt = 1; ; attempt++) {
             try {
-                return transactions.execute(status -> placeOnce(command));
+                return transactions.execute(status -> placeOnce(command, fingerprint));
+            } catch (ConcurrentIdempotentRequestException e) {
+                if (attempt >= MAX_ATTEMPTS) {
+                    throw new OrderConflictException(attempt, e);
+                }
+                log.info("Request trùng Idempotency-Key vừa được xử lý xong, lấy lại kết quả (lần {})", attempt + 1);
             } catch (ConcurrencyFailureException e) {
                 if (attempt >= MAX_ATTEMPTS) {
                     throw new OrderConflictException(attempt, e);
@@ -70,19 +83,41 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     }
 
     /**
-     * Một lần thử, trong MỘT transaction: dựng đơn, giữ hàng, lưu đơn.
+     * Một lần thử, trong MỘT transaction.
      */
-    private Order placeOnce(PlaceOrderCommand command) {
+    private PlaceOrderResult placeOnce(PlaceOrderCommand command, String fingerprint) {
+        String key = command.idempotencyKey();
+        if (key != null) {
+            Optional<PlaceOrderResult> replay = replay(command.customerEmail(), key, fingerprint);
+            if (replay.isPresent()) {
+                return replay.get(); // không giữ hàng, không tạo đơn
+            }
+        }
+
         List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
         Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
-        // Gộp các dòng cùng sản phẩm. TreeMap: luôn khoá theo productId TĂNG DẦN → hai đơn không thể
-        // mỗi bên giữ một khoá rồi chờ khoá của bên kia (deadlock).
+        // Gộp các dòng cùng sản phẩm. TreeMap: luôn khoá theo productId TĂNG DẦN (ADR-003) → không deadlock.
         Map<Long, Integer> quantities = new TreeMap<>();
         lines.forEach(line -> quantities.merge(line.productId(), line.quantity(), Integer::sum));
         quantities.forEach(stock::reserve);
 
-        return orders.save(order);
+        Order saved = orders.save(order);
+        if (key != null) {
+            // Cùng transaction với đơn: commit thì có cả hai, rollback thì không có cái nào
+            idempotency.save(command.customerEmail(), key, fingerprint, saved.id());
+        }
+        return new PlaceOrderResult(saved, false);
+    }
+
+    private Optional<PlaceOrderResult> replay(String customerEmail, String key, String fingerprint) {
+        return idempotency.find(customerEmail, key).map(stored -> {
+            if (!stored.requestHash().equals(fingerprint)) {
+                throw new IdempotencyKeyReusedException(key);
+            }
+            Order existing = orders.findById(stored.orderId()).orElseThrow(() -> new OrderNotFoundException(stored.orderId()));
+            return new PlaceOrderResult(existing, true);
+        });
     }
 
     /**
