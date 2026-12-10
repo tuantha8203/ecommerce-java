@@ -3,9 +3,9 @@
  * - catalog: tra giá CHỈ qua ProductLookup.
  * - inventory: giữ/nhả/xuất hàng qua Inventory, trong cùng transaction với đơn.
  * - payment: thu tiền qua Payments (P30).
- * - notification: OrderConfirmationService (demo DI P03); P31 sẽ thay bằng domain event.
+ * Từ P31 order KHÔNG gọi notification: nó phát sự kiện (order.event), ai cần thì tự lắng nghe.
  */
-@ApplicationModule(displayName = "Order", allowedDependencies = {"catalog", "inventory", "payment", "notification", "shared"})
+@ApplicationModule(displayName = "Order", allowedDependencies = {"catalog", "inventory", "payment", "shared"})
 package io.github.tuantha8203.ecommerce.app.order;
 
 import org.springframework.modulith.ApplicationModule;
