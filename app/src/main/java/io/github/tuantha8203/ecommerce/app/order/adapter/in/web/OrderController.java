@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.ChangeOrderStatusUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
@@ -34,7 +35,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  */
 @RestController
 @RequestMapping("/api/v1/orders")
-@Tag(name = "Orders", description = "Đặt hàng")
+@Tag(name = "Orders", description = "Đặt hàng và vòng đời đơn hàng")
 public class OrderController {
 
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -45,10 +46,12 @@ public class OrderController {
 
     private final PlaceOrderUseCase placeOrder;
     private final FindOrdersUseCase findOrders;
+    private final ChangeOrderStatusUseCase changeStatus;
 
-    public OrderController(PlaceOrderUseCase placeOrder, FindOrdersUseCase findOrders) {
+    public OrderController(PlaceOrderUseCase placeOrder, FindOrdersUseCase findOrders, ChangeOrderStatusUseCase changeStatus) {
         this.placeOrder = placeOrder;
         this.findOrders = findOrders;
+        this.changeStatus = changeStatus;
     }
 
     @PostMapping
@@ -85,5 +88,32 @@ public class OrderController {
     @ApiResponse(responseCode = "404", description = "Không có đơn với id này", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     public OrderResponse getById(@PathVariable Long id) {
         return OrderResponse.from(findOrders.getById(id));
+    }
+
+    // ---- vòng đời (P29). P35–P37: khách chỉ được huỷ đơn của mình; các bước khác dành cho admin/hệ thống.
+
+    @PostMapping("/{id}/pay")
+    @Operation(summary = "Xác nhận đã thanh toán (PENDING → PAID)", description = "Tạm thời; P30 (thanh toán) sẽ gọi bước này.")
+    @ApiResponse(responseCode = "409", description = "Không thể chuyển trạng thái, hoặc đơn vừa bị thay đổi", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    public OrderResponse pay(@PathVariable Long id) {
+        return OrderResponse.from(changeStatus.pay(id));
+    }
+
+    @PostMapping("/{id}/ship")
+    @Operation(summary = "Giao cho đơn vị vận chuyển (PAID → SHIPPED)", description = "Hàng đang giữ rời kho.")
+    public OrderResponse ship(@PathVariable Long id) {
+        return OrderResponse.from(changeStatus.ship(id));
+    }
+
+    @PostMapping("/{id}/deliver")
+    @Operation(summary = "Đã giao tới khách (SHIPPED → DELIVERED)")
+    public OrderResponse deliver(@PathVariable Long id) {
+        return OrderResponse.from(changeStatus.deliver(id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @Operation(summary = "Huỷ đơn (PENDING/PAID → CANCELLED)", description = "Nhả hàng đã giữ. Đơn đã giao đi thì không huỷ được.")
+    public OrderResponse cancel(@PathVariable Long id) {
+        return OrderResponse.from(changeStatus.cancel(id));
     }
 }

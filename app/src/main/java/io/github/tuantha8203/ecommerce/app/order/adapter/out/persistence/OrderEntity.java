@@ -2,15 +2,19 @@ package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
+import io.github.tuantha8203.ecommerce.app.order.domain.OrderStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -48,6 +52,19 @@ public class OrderEntity {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    /**
+     * Lưu TÊN của enum (không phải số thứ tự): thêm hay đổi thứ tự trạng thái sau này không làm sai dữ liệu cũ.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private OrderStatus status;
+
+    /**
+     * P29: hai thao tác đổi trạng thái cùng lúc → bên commit sau thất bại (UPDATE … WHERE version = ?).
+     */
+    @Version
+    private Long version;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -62,15 +79,15 @@ public class OrderEntity {
     protected OrderEntity() {
     }
 
-    private OrderEntity(String customerEmail, BigDecimal totalAmount, String currency) {
+    private OrderEntity(String customerEmail, BigDecimal totalAmount, String currency, OrderStatus status) {
         this.customerEmail = customerEmail;
         this.totalAmount = totalAmount;
         this.currency = currency;
+        this.status = status;
     }
 
     static OrderEntity fromDomain(Order order) {
-        OrderEntity entity = new OrderEntity(order.customerEmail(), order.total().amount(),
-                order.currency().getCurrencyCode());
+        OrderEntity entity = new OrderEntity(order.customerEmail(), order.total().amount(), order.currency().getCurrencyCode(), order.status());
         for (OrderLine line : order.lines()) {
             entity.items.add(new OrderItemEntity(entity, line));
         }
@@ -79,7 +96,14 @@ public class OrderEntity {
 
     Order toDomain() {
         Currency orderCurrency = Currency.getInstance(currency);
-        return Order.restore(id, customerEmail, items.stream().map(item -> item.toDomain(orderCurrency)).toList());
+        return Order.restore(id, customerEmail, items.stream().map(item -> item.toDomain(orderCurrency)).toList(), status);
+    }
+
+    /**
+     * Dirty checking: UPDATE kèm kiểm tra version lúc commit.
+     */
+    void changeStatus(OrderStatus status) {
+        this.status = status;
     }
 
     /**

@@ -11,9 +11,15 @@ import java.util.Optional;
 public interface OrderRepository {
 
     /**
-     * @return đơn đã lưu, có id
+     * Lưu đơn MỚI. @return đơn đã lưu, có id
      */
     Order save(Order order);
+
+    /**
+     * Lưu trạng thái mới của đơn ĐÃ CÓ, trong transaction đã đọc nó.
+     * Ai đó đổi đơn này sau lúc mình đọc → lỗi lúc commit (optimistic locking).
+     */
+    Order update(Order order);
 
     Optional<Order> findById(Long id);
 

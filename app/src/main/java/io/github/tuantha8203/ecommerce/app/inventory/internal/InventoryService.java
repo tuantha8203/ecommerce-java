@@ -32,17 +32,34 @@ class InventoryService implements Inventory {
 
     /**
      * REQUIRED: tham gia transaction của đơn hàng.
-     * OPTIMISTIC: đọc thường, xung đột lộ ra lúc commit. PESSIMISTIC: khoá dòng ngay khi đọc.
-     * Cả hai đều giữ @Version: với pessimistic, kiểm tra version luôn qua (không ai ghi chen được).
      */
     @Override
     @Transactional
     public void reserve(Long productId, int quantity) {
-        Optional<StockItem> item = switch (lockingMode) {
+        loadForWrite(productId).ifPresent(stock -> stock.reserve(quantity, clock.instant()));
+    }
+
+    @Override
+    @Transactional
+    public void release(Long productId, int quantity) {
+        loadForWrite(productId).ifPresent(stock -> stock.release(quantity, clock.instant()));
+    }
+
+    @Override
+    @Transactional
+    public void fulfill(Long productId, int quantity) {
+        loadForWrite(productId).ifPresent(stock -> stock.fulfill(quantity, clock.instant()));
+    }
+
+    /**
+     * OPTIMISTIC: đọc thường, xung đột lộ ra lúc commit. PESSIMISTIC (mặc định, ADR-003): khoá dòng ngay khi đọc.
+     * Cả hai đều giữ @Version: với pessimistic, kiểm tra version luôn qua (không ai ghi chen được).
+     */
+    private Optional<StockItem> loadForWrite(Long productId) {
+        return switch (lockingMode) {
             case OPTIMISTIC -> stockItems.findById(productId);
             case PESSIMISTIC -> stockItems.findForUpdate(productId);
         };
-        item.ifPresent(stock -> stock.reserve(quantity, clock.instant()));
     }
 
     @Transactional(readOnly = true)

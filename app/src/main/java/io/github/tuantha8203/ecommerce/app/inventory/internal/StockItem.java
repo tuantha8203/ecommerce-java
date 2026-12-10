@@ -11,7 +11,7 @@ import java.time.Instant;
 
 /**
  * Tồn kho của một sản phẩm. @Version: Hibernate thêm "AND version = ?" vào mọi UPDATE và tăng version lên 1.
- * Ai ghi sau mà dựa trên version cũ thì UPDATE khớp 0 dòng → OptimisticLockException.
+ * Vòng đời một đơn vị hàng: available —reserve→ reserved —fulfill→ (rời kho), hoặc reserved —release→ available.
  */
 @Entity
 @Table(name = "stock_items")
@@ -47,14 +47,31 @@ public class StockItem {
     }
 
     void reserve(int quantity, Instant now) {
-        if (quantity <= 0) {
-            throw new IllegalArgumentException("Số lượng giữ phải lớn hơn 0");
-        }
+        requirePositive(quantity);
         if (quantity > available) {
             throw new InsufficientStockException(productId, quantity, available);
         }
         available -= quantity;
         reserved += quantity;
+        updatedAt = now;
+    }
+
+    /**
+     * Huỷ đơn: hàng đang giữ quay lại để bán.
+     */
+    void release(int quantity, Instant now) {
+        requireReserved(quantity);
+        reserved -= quantity;
+        available += quantity;
+        updatedAt = now;
+    }
+
+    /**
+     * Giao đơn: hàng đang giữ rời kho.
+     */
+    void fulfill(int quantity, Instant now) {
+        requireReserved(quantity);
+        reserved -= quantity;
         updatedAt = now;
     }
 
@@ -65,6 +82,20 @@ public class StockItem {
         requireNotNegative(available);
         this.available = available;
         this.updatedAt = now;
+    }
+
+    private void requireReserved(int quantity) {
+        requirePositive(quantity);
+        if (quantity > reserved) {
+            // Không phải lỗi của khách: dữ liệu kho lệch với đơn hàng. Báo to để phát hiện sớm.
+            throw new IllegalStateException("Sản phẩm id = %d chỉ đang giữ %d, không thể nhả/xuất %d".formatted(productId, reserved, quantity));
+        }
+    }
+
+    private static void requirePositive(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
+        }
     }
 
     private static void requireNotNegative(int available) {

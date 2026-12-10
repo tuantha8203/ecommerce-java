@@ -26,6 +26,17 @@ class JpaOrderRepositoryAdapter implements OrderRepository {
         return jpa.save(OrderEntity.fromDomain(order)).toDomain();
     }
 
+    /**
+     * Entity đã nằm trong persistence context (findById trước đó, cùng transaction): findById trả đúng object đó,
+     * với version đã đọc. Đổi status → lúc commit Hibernate gửi UPDATE … WHERE id = ? AND version = ?.
+     */
+    @Override
+    public Order update(Order order) {
+        OrderEntity entity = jpa.findById(order.id()).orElseThrow(() -> new IllegalStateException("Đơn #" + order.id() + " không còn để cập nhật"));
+        entity.changeStatus(order.status());
+        return entity.toDomain();
+    }
+
     @Override
     public Optional<Order> findById(Long id) {
         return jpa.findWithItemsById(id).map(OrderEntity::toDomain);

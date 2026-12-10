@@ -11,7 +11,9 @@ import java.util.List;
  * Money được trải phẳng thành số + mã tiền tệ: client không cần biết value object của domain.
  */
 @Schema(description = "Một đơn hàng")
-public record OrderResponse(Long id, String customerEmail, BigDecimal total,
+public record OrderResponse(Long id, String customerEmail,
+                            @Schema(description = "PENDING, PAID, SHIPPED, DELIVERED hoặc CANCELLED", example = "PENDING") String status,
+                            BigDecimal total,
                             @Schema(description = "Mã tiền tệ ISO 4217, áp dụng cho mọi số tiền trong đơn", example = "VND") String currency,
                             List<Item> items) {
 
@@ -24,6 +26,6 @@ public record OrderResponse(Long id, String customerEmail, BigDecimal total,
     }
 
     static OrderResponse from(Order order) {
-        return new OrderResponse(order.id(), order.customerEmail(), order.total().amount(), order.currency().getCurrencyCode(), order.lines().stream().map(Item::from).toList());
+        return new OrderResponse(order.id(), order.customerEmail(), order.status().name(), order.total().amount(), order.currency().getCurrencyCode(), order.lines().stream().map(Item::from).toList());
     }
 }
