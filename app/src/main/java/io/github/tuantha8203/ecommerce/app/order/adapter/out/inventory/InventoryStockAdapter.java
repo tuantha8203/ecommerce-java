@@ -26,4 +26,14 @@ class InventoryStockAdapter implements StockReservation {
             throw new OutOfStockException(productId, quantity, e.available());
         }
     }
+
+    @Override
+    public void release(Long productId, int quantity) {
+        inventory.release(productId, quantity);
+    }
+
+    @Override
+    public void fulfill(Long productId, int quantity) {
+        inventory.fulfill(productId, quantity);
+    }
 }

@@ -3,6 +3,7 @@ package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 import io.github.tuantha8203.ecommerce.app.order.application.IdempotencyKeyReusedException;
 import io.github.tuantha8203.ecommerce.app.order.application.OrderConflictException;
 import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException;
+import io.github.tuantha8203.ecommerce.app.order.domain.IllegalOrderStatusTransitionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -10,6 +11,7 @@ import java.net.URI;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -52,6 +54,22 @@ class OrderExceptionHandler {
     @ExceptionHandler(InvalidIdempotencyKeyException.class)
     ProblemDetail handleInvalidKey(InvalidIdempotencyKeyException ex, HttpServletRequest request) {
         return problem(400, "Idempotency-Key không hợp lệ", ex.getMessage(), request);
+    }
+
+    /**
+     * 409: bước chuyển không có trong bảng trạng thái (P29).
+     */
+    @ExceptionHandler(IllegalOrderStatusTransitionException.class)
+    ProblemDetail handleIllegalTransition(IllegalOrderStatusTransitionException ex, HttpServletRequest request) {
+        return problem(409, "Không thể chuyển trạng thái đơn hàng", ex.getMessage(), request);
+    }
+
+    /**
+     * 409: thao tác khác vừa đổi đơn này (version) hoặc đang giữ khoá kho. Client tải lại rồi quyết định tiếp.
+     */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail handleConcurrentChange(ConcurrencyFailureException ex, HttpServletRequest request) {
+        return problem(409, "Đơn hàng vừa bị thay đổi", "Đơn hàng vừa được thay đổi bởi thao tác khác. Tải lại rồi thử lại.", request);
     }
 
     private static ProblemDetail problem(int status, String title, String detail, HttpServletRequest request) {

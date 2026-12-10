@@ -64,7 +64,7 @@ class OrderTest {
     @Test
     @DisplayName("đọc lại đơn đã lưu KHÔNG áp hạn mức khi đặt: đổi chính sách không làm hỏng đơn cũ")
     void restoreDoesNotApplyPlacePolicy() {
-        Order order = Order.restore(1L, EMAIL, List.of(OrderLine.of(PHONE, 56)));
+        Order order = Order.restore(1L, EMAIL, List.of(OrderLine.of(PHONE, 56)), OrderStatus.PENDING);
 
         assertThat(order.total()).isEqualTo(Money.vnd(504_000_000));
     }
@@ -88,5 +88,34 @@ class OrderTest {
         assertThat(order.lines()).hasSize(1);
         assertThat(order.total()).isEqualTo(Money.vnd(150_000));
         assertThatThrownBy(() -> order.lines().add(OrderLine.of(JEANS, 1))).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("đơn mới là PENDING; mỗi bước chuyển trả về đơn MỚI, đơn cũ giữ nguyên")
+    void transitionsReturnNewInstances() {
+        Order pending = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1)));
+
+        Order paid = pending.pay();
+
+        assertThat(pending.status()).isEqualTo(OrderStatus.PENDING);
+        assertThat(paid.status()).isEqualTo(OrderStatus.PAID);
+        assertThat(paid.total()).isEqualTo(pending.total());
+        assertThat(paid.ship().deliver().status()).isEqualTo(OrderStatus.DELIVERED);
+    }
+
+    @Test
+    @DisplayName("không huỷ được đơn đã giao đi: thông điệp nêu rõ từ đâu sang đâu")
+    void shippedOrderCannotBeCancelled() {
+        Order shipped = Order.restore(7L, EMAIL, List.of(OrderLine.of(SHIRT, 1)), OrderStatus.SHIPPED);
+
+        assertThatThrownBy(shipped::cancel).isInstanceOf(IllegalOrderStatusTransitionException.class).hasMessage("Đơn #7 đang ở trạng thái SHIPPED, không thể chuyển sang CANCELLED");
+    }
+
+    @Test
+    @DisplayName("đơn đã huỷ là trạng thái cuối: không thanh toán được nữa")
+    void cancelledOrderIsFinal() {
+        Order cancelled = Order.restore(8L, EMAIL, List.of(OrderLine.of(SHIRT, 1)), OrderStatus.CANCELLED);
+
+        assertThatThrownBy(cancelled::pay).isInstanceOf(IllegalOrderStatusTransitionException.class);
     }
 }

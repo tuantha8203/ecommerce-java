@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.application;
 
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.ChangeOrderStatusUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
@@ -31,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho.
  */
 @Service
-public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase {
+public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase {
 
     static final int MAX_ATTEMPTS = 10;
 
@@ -52,6 +53,8 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         this.idempotency = idempotency;
         this.transactions = new TransactionTemplate(transactionManager);
     }
+
+    // ---------------------------------------------------------------- đặt hàng (P26–P28)
 
     /**
      * KHÔNG @Transactional: lỗi tranh chấp làm hỏng transaction, nên vòng thử lại phải nằm NGOÀI transaction.
@@ -97,10 +100,7 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
         Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
-        // Gộp các dòng cùng sản phẩm. TreeMap: luôn khoá theo productId TĂNG DẦN (ADR-003) → không deadlock.
-        Map<Long, Integer> quantities = new TreeMap<>();
-        lines.forEach(line -> quantities.merge(line.productId(), line.quantity(), Integer::sum));
-        quantities.forEach(stock::reserve);
+        quantitiesByProduct(lines).forEach(stock::reserve);
 
         Order saved = orders.save(order);
         if (key != null) {
@@ -132,10 +132,59 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         }
     }
 
+    // ---------------------------------------------------------------- vòng đời (P29)
+    // Mỗi bước: đọc đơn → domain kiểm tra bước chuyển (TRƯỚC khi đụng tới kho) → việc kèm theo → lưu.
+    // Không thử lại: hai thao tác đổi trạng thái cùng lúc thì bên thua nhận 409, tải lại rồi quyết định tiếp.
+
+    @Override
+    @Transactional
+    public Order pay(Long orderId) {
+        return orders.update(load(orderId).pay());
+    }
+
+    @Override
+    @Transactional
+    public Order ship(Long orderId) {
+        Order current = load(orderId);
+        Order shipped = current.ship();
+        quantitiesByProduct(current.lines()).forEach(stock::fulfill); // hàng đang giữ rời kho
+        return orders.update(shipped);
+    }
+
+    @Override
+    @Transactional
+    public Order deliver(Long orderId) {
+        return orders.update(load(orderId).deliver());
+    }
+
+    @Override
+    @Transactional
+    public Order cancel(Long orderId) {
+        Order current = load(orderId);
+        Order cancelled = current.cancel();
+        quantitiesByProduct(current.lines()).forEach(stock::release); // nhả hàng đã giữ
+        return orders.update(cancelled);
+    }
+
+    private Order load(Long orderId) {
+        return orders.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+    }
+
+    /**
+     * Gộp các dòng cùng sản phẩm. TreeMap: luôn khoá kho theo productId TĂNG DẦN (ADR-003) → không deadlock.
+     */
+    private static Map<Long, Integer> quantitiesByProduct(List<OrderLine> lines) {
+        Map<Long, Integer> quantities = new TreeMap<>();
+        lines.forEach(line -> quantities.merge(line.productId(), line.quantity(), Integer::sum));
+        return quantities;
+    }
+
+    // ---------------------------------------------------------------- đọc
+
     @Override
     @Transactional(readOnly = true)
     public Order getById(Long id) {
-        return orders.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
+        return load(id);
     }
 
     @Override

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("StockItem")
 class StockItemTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-07T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-10T00:00:00Z");
 
     @Test
     @DisplayName("giữ hàng: chuyển từ available sang reserved")
@@ -40,5 +40,40 @@ class StockItemTest {
     @DisplayName("tồn kho âm bị từ chối")
     void negativeAvailableIsRejected() {
         assertThatThrownBy(() -> new StockItem(1L, -1, NOW)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("nhả hàng (huỷ đơn): reserved quay lại available")
+    void releaseReturnsReservedToAvailable() {
+        StockItem item = new StockItem(1L, 10, NOW);
+        item.reserve(3, NOW);
+
+        item.release(3, NOW);
+
+        assertThat(item.available()).isEqualTo(10);
+        assertThat(item.reserved()).isZero();
+    }
+
+    @Test
+    @DisplayName("xuất kho (giao đơn): reserved giảm, available không đổi")
+    void fulfillRemovesReserved() {
+        StockItem item = new StockItem(1L, 10, NOW);
+        item.reserve(3, NOW);
+
+        item.fulfill(3, NOW);
+
+        assertThat(item.available()).isEqualTo(7);
+        assertThat(item.reserved()).isZero();
+    }
+
+    @Test
+    @DisplayName("nhả nhiều hơn số đang giữ: lỗi dữ liệu, trạng thái không đổi")
+    void releasingMoreThanReservedIsRejected() {
+        StockItem item = new StockItem(1L, 10, NOW);
+        item.reserve(1, NOW);
+
+        assertThatThrownBy(() -> item.release(2, NOW)).isInstanceOf(IllegalStateException.class);
+        assertThat(item.available()).isEqualTo(9);
+        assertThat(item.reserved()).isEqualTo(1);
     }
 }
