@@ -19,7 +19,11 @@ import io.github.tuantha8203.ecommerce.app.order.application.promotion.Promotion
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import io.github.tuantha8203.ecommerce.app.order.domain.Promotion;
+import io.github.tuantha8203.ecommerce.app.order.event.OrderCancelled;
+import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
+import io.github.tuantha8203.ecommerce.app.order.event.OrderPaid;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +32,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -36,7 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Điều phối use case: lấy dữ liệu qua port ra, để domain quyết định, rồi lưu qua port ra.
- * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho và thanh toán.
+ * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho, thanh toán, hay ai lắng nghe sự kiện.
+ * Sự kiện được phát TRONG transaction; người nghe dùng @TransactionalEventListener sẽ chỉ nhận được sau commit.
  */
 @Service
 public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase, PayOrderUseCase {
@@ -52,9 +58,11 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     private final IdempotencyStore idempotency;
     private final PromotionCatalog promotions;
     private final PaymentGateway payments;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
     private final TransactionTemplate transactions;
 
-    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PromotionCatalog promotions, PaymentGateway payments, PlatformTransactionManager transactionManager) {
+    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PromotionCatalog promotions, PaymentGateway payments, ApplicationEventPublisher events, Clock clock, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalog = catalog;
         this.auditLog = auditLog;
@@ -62,6 +70,8 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         this.idempotency = idempotency;
         this.promotions = promotions;
         this.payments = payments;
+        this.events = events;
+        this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -72,6 +82,7 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
      * Hai loại lỗi được thử lại:
      * - ConcurrencyFailureException (xung đột version, chờ khoá quá lâu, deadlock): chờ rồi làm lại.
      * - ConcurrentIdempotentRequestException (request trùng khoá đã commit trước): làm lại NGAY.
+     * Lần thử bị rollback cũng đã phát OrderCreated, nhưng sự kiện đó bị bỏ cùng transaction: không ai nhận.
      */
     @Override
     public PlaceOrderResult place(PlaceOrderCommand command) {
@@ -103,7 +114,7 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         if (key != null) {
             Optional<PlaceOrderResult> replay = replay(command.customerEmail(), key, fingerprint);
             if (replay.isPresent()) {
-                return replay.get(); // không giữ hàng, không tạo đơn
+                return replay.get(); // không giữ hàng, không tạo đơn, KHÔNG phát sự kiện (không gửi email lần 2)
             }
         }
 
@@ -119,8 +130,9 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         quantitiesByProduct(lines).forEach(stock::reserve);
 
         Order saved = orders.save(order);
+        events.publishEvent(new OrderCreated(saved.id(), saved.customerEmail(), saved.total().amount(), saved.currency().getCurrencyCode(), clock.instant()));
         if (key != null) {
-            // Cùng transaction với đơn: commit thì có cả hai, rollback thì không có cái nào
+            // Cùng transaction với đơn: commit thì có cả hai, rollback thì không có cái nào (kể cả sự kiện ở trên)
             idempotency.save(command.customerEmail(), key, fingerprint, saved.id());
         }
         return new PlaceOrderResult(saved, false);
@@ -154,6 +166,7 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
      * 1) Domain kiểm tra TRƯỚC: đơn đã thanh toán/đã huỷ thì không bao giờ gọi tới cổng thanh toán.
      * 2) Thu tiền qua port (phương thức do strategy bên payment xử lý).
      * 3) Bị từ chối: ném PaymentDeclinedException NHƯNG vẫn commit (noRollbackFor) → lần thử DECLINED được lưu.
+     * Không phát OrderPaid khi bị từ chối.
      */
     @Override
     @Transactional(noRollbackFor = PaymentDeclinedException.class)
@@ -164,11 +177,13 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         if (!outcome.accepted()) {
             throw new PaymentDeclinedException(outcome.paymentId(), outcome.message());
         }
-        return new PayOrderResult(orders.update(paid), outcome.paymentId(), outcome.method(), outcome.status(), outcome.message());
+        Order updated = orders.update(paid);
+        publishPaid(updated, outcome.method());
+        return new PayOrderResult(updated, outcome.paymentId(), outcome.method(), outcome.status(), outcome.message());
     }
 
     // ---------------------------------------------------------------- vòng đời (P29)
-    // Mỗi bước: đọc đơn → domain kiểm tra bước chuyển (TRƯỚC khi đụng tới kho) → việc kèm theo → lưu.
+    // Mỗi bước: đọc đơn → domain kiểm tra bước chuyển (TRƯỚC khi đụng tới kho) → việc kèm theo → lưu → phát sự kiện.
     // Không thử lại: hai thao tác đổi trạng thái cùng lúc thì bên thua nhận 409, tải lại rồi quyết định tiếp.
 
     /**
@@ -177,7 +192,9 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     @Override
     @Transactional
     public Order pay(Long orderId) {
-        return orders.update(load(orderId).pay());
+        Order updated = orders.update(load(orderId).pay());
+        publishPaid(updated, "MANUAL");
+        return updated;
     }
 
     @Override
@@ -201,7 +218,13 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         Order current = load(orderId);
         Order cancelled = current.cancel();
         quantitiesByProduct(current.lines()).forEach(stock::release); // nhả hàng đã giữ
-        return orders.update(cancelled);
+        Order updated = orders.update(cancelled);
+        events.publishEvent(new OrderCancelled(updated.id(), updated.customerEmail(), clock.instant()));
+        return updated;
+    }
+
+    private void publishPaid(Order order, String paymentMethod) {
+        events.publishEvent(new OrderPaid(order.id(), order.customerEmail(), order.total().amount(), order.currency().getCurrencyCode(), paymentMethod, clock.instant()));
     }
 
     private Order load(Long orderId) {
