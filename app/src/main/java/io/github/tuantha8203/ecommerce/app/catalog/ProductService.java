@@ -91,13 +91,13 @@ public class ProductService {
     }
 
     /**
-     * PUT thay thế toàn bộ những gì client gửi. rating KHÔNG do client gửi: phải mang từ bản hiện tại sang,
-     * nếu không save() ghi đè cả document sẽ xoá mất điểm đánh giá.
+     * PUT thay thế toàn bộ những gì client gửi. rating và images KHÔNG do client gửi: phải mang từ bản hiện tại sang,
+     * nếu không save() ghi đè cả document sẽ xoá mất điểm đánh giá và ảnh.
      * Ghi MongoDB TRƯỚC, xoá cache SAU: nếu ghi lỗi thì cache (vẫn khớp DB) được giữ nguyên.
      */
     public ProductDocument update(Long id, ProductRequest request) {
         ProductDocument current = getById(id);
-        ProductDocument saved = products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating()));
+        ProductDocument saved = products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating(), null, current.images()));
         cache.evict(id);
         return saved;
     }
