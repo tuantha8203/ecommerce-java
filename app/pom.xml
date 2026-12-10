@@ -14,6 +14,11 @@
     <name>Ecommerce Java :: App</name>
     <description>Ứng dụng chính (sẽ thành Spring Boot app ở P03)</description>
 
+    <properties>
+        <!-- Test gắn @Tag("benchmark") KHÔNG chạy trong build thường. Chạy riêng: -DexcludedGroups= -Dtest=… -->
+        <excludedGroups>benchmark</excludedGroups>
+    </properties>
+
     <dependencies>
         <!-- Annotation @ApplicationModule trong package-info.java: chỉ là annotation, không kéo theo runtime -->
         <dependency>

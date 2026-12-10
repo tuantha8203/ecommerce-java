@@ -53,6 +53,10 @@ inventory:
   # pessimistic (ADR-003, mặc định) hoặc optimistic (P26). Đổi khi chạy: --inventory.locking=pessimistic
   locking: pessimistic
 
+shipping:
+  # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
+  quote-timeout: 500ms
+
 management:
   endpoints:
     web:
