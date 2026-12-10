@@ -46,6 +46,27 @@ services:
       timeout: 3s
       retries: 10
 
+  localstack:
+    # Bản hợp nhất từ 2026.03: bắt buộc LOCALSTACK_AUTH_TOKEN (gói Hobby, phi thương mại).
+    # Ghim tag, KHÔNG dùng latest. Cùng tag với TestcontainersConfiguration.
+    image: localstack/localstack:2026.08.0
+    environment:
+      # Thiếu token → compose dừng ngay với thông báo rõ ràng, thay vì LocalStack chết lặng lẽ
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?Đặt LOCALSTACK_AUTH_TOKEN trong .env (xem .env.example)}
+      SERVICES: s3
+      # Mặc định LocalStack KHÔNG kiểm chữ ký. Bật lên để presigned URL bị sửa/sai header thì bị từ chối như S3 thật.
+      S3_SKIP_SIGNATURE_VALIDATION: "0"
+    ports:
+      - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"
+    volumes:
+      - ./infra/localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
+    healthcheck:
+      # "Khoẻ" = bucket đã có, chứ không chỉ là tiến trình đang chạy
+      test: [ "CMD", "awslocal", "s3api", "head-bucket", "--bucket", "ecommerce-product-images" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   postgres-data:
   mongo-data:
