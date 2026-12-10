@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class ProductCache {
 
-    static final String KEY_PREFIX = "catalog:product:v1:";
+    static final String KEY_PREFIX = "catalog:product:v2:"; // P34: ProductResponse có thêm images → đổi version, bỏ qua cache cũ
     static final String METRIC = "catalog.product.cache.gets";
 
     private static final Logger log = LoggerFactory.getLogger(ProductCache.class);

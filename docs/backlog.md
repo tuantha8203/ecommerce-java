@@ -5,3 +5,7 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
 - [ ] **`FOR UPDATE SKIP LOCKED`** (gặp ở P33): nhiều instance cùng chạy job, mỗi instance khoá và xử lý một lô dòng khác nhau
   (khác ShedLock: khoá cả job, instance thua bỏ qua lượt). Dự định dùng cho outbox relay ở P46 để chạy 2 relay song song
   mà không gửi trùng sự kiện.
+- [ ] **File mồ côi trên S3** (gặp ở P34): xin URL + upload nhưng không xác nhận → object nằm mãi trong bucket.
+  Hướng: upload vào tiền tố `tmp/` có lifecycle rule tự xoá sau 1 ngày, bước xác nhận copy sang tiền tố chính thức (cùng lúc với P79/P84).
+- [ ] **Lost update giữa PUT sản phẩm và $push ảnh** (gặp ở P34): `ProductService.update` đọc–sửa–save cả document,
+  có thể ghi đè ảnh vừa được xác nhận cùng lúc. Hướng: PUT chỉ `$set` các trường nó quản lý.

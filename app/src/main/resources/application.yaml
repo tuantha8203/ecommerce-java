@@ -44,6 +44,11 @@ catalog:
   cache:
     # Lưới an toàn cho thay đổi không đi qua API (job tính điểm đánh giá, sửa tay trong mongosh…)
     product-ttl: 10m
+  images:
+    max-size: 5MB
+    max-per-product: 10
+    # Presigned URL hết hạn sau bấy lâu: đủ để upload, đủ ngắn để URL lộ ra cũng nhanh vô dụng
+    upload-url-ttl: 5m
 
 cart:
   # Gia hạn ở mỗi lần ghi (sliding): giỏ không ai đụng tới trong 30 ngày thì Redis tự xoá
@@ -70,6 +75,18 @@ orders:
 shipping:
   # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
   quote-timeout: 500ms
+
+storage:
+  s3:
+    # LocalStack (P34). AWS thật (P84): bỏ endpoint, access-key, secret-key (credentials từ IAM role, P85)
+    endpoint: http://localhost:${LOCALSTACK_PORT:4566}
+    region: us-east-1
+    bucket: ecommerce-product-images
+    # LocalStack chấp nhận mọi key. Đây KHÔNG phải secret.
+    access-key: test
+    secret-key: test
+    # URL để HIỂN THỊ ảnh. P84 đổi thành domain CloudFront.
+    public-base-url: http://localhost:${LOCALSTACK_PORT:4566}/ecommerce-product-images
 
 management:
   endpoints:
