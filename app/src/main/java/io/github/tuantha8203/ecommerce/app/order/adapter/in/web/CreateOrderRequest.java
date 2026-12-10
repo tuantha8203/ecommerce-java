@@ -17,7 +17,9 @@ import java.util.List;
 public record CreateOrderRequest(
         @Schema(example = "khach@example.com") @NotBlank @Email @Size(max = 254) String customerEmail,
 
-        @Schema(description = "Các dòng hàng, tối đa 50") @NotEmpty @Size(max = 50) List<@Valid @NotNull Line> items) {
+        @Schema(description = "Các dòng hàng, tối đa 50") @NotEmpty @Size(max = 50) List<@Valid @NotNull Line> items,
+
+        @Schema(description = "Mã khuyến mãi (không bắt buộc)", example = "SALE10") @Size(max = 32) String promoCode) {
 
     @Schema(name = "CreateOrderLine", description = "Một dòng hàng")
     public record Line(@Schema(example = "1") @NotNull Long productId,
@@ -28,6 +30,6 @@ public record CreateOrderRequest(
      * Adapter đổi dữ liệu của web (body + header) thành dữ liệu của use case.
      */
     PlaceOrderCommand toCommand(String idempotencyKey) {
-        return new PlaceOrderCommand(customerEmail, items.stream().map(line -> new PlaceOrderCommand.Line(line.productId(), line.quantity())).toList(), idempotencyKey);
+        return new PlaceOrderCommand(customerEmail, items.stream().map(line -> new PlaceOrderCommand.Line(line.productId(), line.quantity())).toList(), idempotencyKey, promoCode == null || promoCode.isBlank() ? null : promoCode);
     }
 }

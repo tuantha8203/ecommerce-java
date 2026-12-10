@@ -4,12 +4,16 @@ import java.util.List;
 
 /**
  * Dữ liệu vào của use case đặt hàng. Không phụ thuộc web: adapter REST đổi request thành command.
- * idempotencyKey: null nếu client không gửi (hành vi như trước P28).
+ * idempotencyKey, promoCode: null nếu client không gửi.
  */
-public record PlaceOrderCommand(String customerEmail, List<Line> lines, String idempotencyKey) {
+public record PlaceOrderCommand(String customerEmail, List<Line> lines, String idempotencyKey, String promoCode) {
 
     public PlaceOrderCommand(String customerEmail, List<Line> lines) {
-        this(customerEmail, lines, null);
+        this(customerEmail, lines, null, null);
+    }
+
+    public PlaceOrderCommand(String customerEmail, List<Line> lines, String idempotencyKey) {
+        this(customerEmail, lines, idempotencyKey, null);
     }
 
     public record Line(Long productId, int quantity) {

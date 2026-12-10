@@ -13,6 +13,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderCommand;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderUseCase;
 
 import java.net.URI;
 import java.util.List;
@@ -47,11 +49,13 @@ public class OrderController {
     private final PlaceOrderUseCase placeOrder;
     private final FindOrdersUseCase findOrders;
     private final ChangeOrderStatusUseCase changeStatus;
+    private final PayOrderUseCase payOrder;
 
-    public OrderController(PlaceOrderUseCase placeOrder, FindOrdersUseCase findOrders, ChangeOrderStatusUseCase changeStatus) {
+    public OrderController(PlaceOrderUseCase placeOrder, FindOrdersUseCase findOrders, ChangeOrderStatusUseCase changeStatus, PayOrderUseCase payOrder) {
         this.placeOrder = placeOrder;
         this.findOrders = findOrders;
         this.changeStatus = changeStatus;
+        this.payOrder = payOrder;
     }
 
     @PostMapping
@@ -93,10 +97,20 @@ public class OrderController {
     // ---- vòng đời (P29). P35–P37: khách chỉ được huỷ đơn của mình; các bước khác dành cho admin/hệ thống.
 
     @PostMapping("/{id}/pay")
-    @Operation(summary = "Xác nhận đã thanh toán (PENDING → PAID)", description = "Tạm thời; P30 (thanh toán) sẽ gọi bước này.")
+    @Operation(summary = "Admin xác nhận đã thanh toán thủ công (PENDING → PAID)", description = "Tạm thời; P30 (thanh toán) sẽ gọi bước này.")
     @ApiResponse(responseCode = "409", description = "Không thể chuyển trạng thái, hoặc đơn vừa bị thay đổi", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
     public OrderResponse pay(@PathVariable Long id) {
         return OrderResponse.from(changeStatus.pay(id));
+    }
+
+    @PostMapping("/{id}/payments")
+    @Operation(summary = "Thanh toán đơn hàng", description = "Chọn phương thức (GET /api/v1/payment-methods). Thành công → PAID. " + "Bị từ chối → 402, đơn giữ PENDING, lần thử vẫn được ghi lại.")
+    @ApiResponse(responseCode = "200", description = "Đã thanh toán (hoặc COD được chấp nhận)")
+    @ApiResponse(responseCode = "402", description = "Bị từ chối", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "409", description = "Đơn không ở trạng thái chờ thanh toán", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(responseCode = "422", description = "Phương thức thanh toán không hỗ trợ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    public OrderPaymentResponse payOrder(@PathVariable Long id, @Valid @RequestBody PayOrderRequest request) {
+        return OrderPaymentResponse.from(payOrder.payOrder(new PayOrderCommand(id, request.method(), request.token())));
     }
 
     @PostMapping("/{id}/ship")
