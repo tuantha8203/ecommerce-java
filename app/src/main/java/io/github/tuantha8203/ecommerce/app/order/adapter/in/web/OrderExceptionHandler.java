@@ -1,5 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.OrderConflictException;
+import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -13,24 +15,35 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Dịch lỗi nghiệp vụ của domain thành 422 Problem Details.
- * HIGHEST_PRECEDENCE: Spring chọn advice ĐẦU TIÊN (theo thứ tự) có handler khớp, không phải handler cụ thể nhất
- * giữa các advice. Nếu handler chung có @ExceptionHandler(Exception.class) đứng trước, nó sẽ "nuốt" lỗi này thành 500.
+ * Dịch lỗi nghiệp vụ của order thành Problem Details.
+ * HIGHEST_PRECEDENCE: Spring chọn advice ĐẦU TIÊN có handler khớp; không có nó, handler Exception.class chung sẽ trả 500.
  */
 @RestControllerAdvice(assignableTypes = OrderController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class OrderExceptionHandler {
 
-    /**
-     * 422: Spring 7 đổi tên hằng số (UNPROCESSABLE_ENTITY → UNPROCESSABLE_CONTENT), dùng số cho chắc.
-     */
-    private static final HttpStatusCode UNPROCESSABLE = HttpStatusCode.valueOf(422);
-
     @ExceptionHandler(OrderRuleViolationException.class)
     ProblemDetail handleRuleViolation(OrderRuleViolationException ex, HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(UNPROCESSABLE, ex.getMessage());
-        problem.setTitle("Vi phạm quy tắc nghiệp vụ");
-        // Spring KHÔNG tự điền instance khi handler trả ProblemDetail: tự điền để khớp các lỗi 400/404 khác
+        return problem(422, "Vi phạm quy tắc nghiệp vụ", ex.getMessage(), request);
+    }
+
+    /**
+     * 409: yêu cầu hợp lệ nhưng xung đột với trạng thái hiện tại (hết hàng). Không thử lại: thử lại vẫn hết.
+     */
+    @ExceptionHandler(OutOfStockException.class)
+    ProblemDetail handleOutOfStock(OutOfStockException ex, HttpServletRequest request) {
+        return problem(409, "Không đủ hàng", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(OrderConflictException.class)
+    ProblemDetail handleConflict(OrderConflictException ex, HttpServletRequest request) {
+        return problem(409, "Xung đột khi giữ hàng", ex.getMessage(), request);
+    }
+
+    private static ProblemDetail problem(int status, String title, String detail, HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status), detail);
+        problem.setTitle(title);
+        // Spring KHÔNG tự điền instance khi handler trả ProblemDetail: tự điền để khớp các lỗi khác
         problem.setInstance(URI.create(request.getRequestURI()));
         return problem;
     }
