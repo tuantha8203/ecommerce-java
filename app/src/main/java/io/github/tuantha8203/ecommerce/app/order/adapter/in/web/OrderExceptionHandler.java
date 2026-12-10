@@ -6,6 +6,9 @@ import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException
 import io.github.tuantha8203.ecommerce.app.order.domain.IllegalOrderStatusTransitionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
 import jakarta.servlet.http.HttpServletRequest;
+import io.github.tuantha8203.ecommerce.app.order.application.InvalidPaymentMethodException;
+import io.github.tuantha8203.ecommerce.app.order.application.PaymentDeclinedException;
+import io.github.tuantha8203.ecommerce.app.order.application.UnknownPromotionException;
 
 import java.net.URI;
 
@@ -77,6 +80,26 @@ class OrderExceptionHandler {
         problem.setTitle(title);
         // Spring KHÔNG tự điền instance khi handler trả ProblemDetail: tự điền để khớp các lỗi khác
         problem.setInstance(URI.create(request.getRequestURI()));
+        return problem;
+    }
+
+    @ExceptionHandler(UnknownPromotionException.class)
+    ProblemDetail handleUnknownPromotion(UnknownPromotionException ex, HttpServletRequest request) {
+        return problem(422, "Mã khuyến mãi không hợp lệ", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidPaymentMethodException.class)
+    ProblemDetail handleInvalidPaymentMethod(InvalidPaymentMethodException ex, HttpServletRequest request) {
+        return problem(422, "Phương thức thanh toán không hợp lệ", ex.getMessage(), request);
+    }
+
+    /**
+     * 402 Payment Required: bị từ chối; kèm paymentId để khách/hỗ trợ tra lại lần thử.
+     */
+    @ExceptionHandler(PaymentDeclinedException.class)
+    ProblemDetail handlePaymentDeclined(PaymentDeclinedException ex, HttpServletRequest request) {
+        ProblemDetail problem = problem(402, "Thanh toán bị từ chối", ex.getMessage(), request);
+        problem.setProperty("paymentId", ex.paymentId());
         return problem;
     }
 }

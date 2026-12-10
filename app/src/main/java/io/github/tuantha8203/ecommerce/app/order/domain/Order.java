@@ -9,10 +9,12 @@ import java.util.Objects;
  * nên từ bên ngoài không thể có một Order sai.
  * <p>
  * Bất biến cấu trúc (luôn đúng, kiểm tra cả khi đặt lẫn khi đọc lại):
- * có email; 1–50 dòng; mọi dòng cùng tiền tệ; total = tổng các dòng; luôn có trạng thái.
- * Chính sách khi đặt (chỉ kiểm tra ở place): tổng ≤ MAX_TOTAL_ON_PLACE.
+ * có email; 1–50 dòng; mọi dòng cùng tiền tệ; subtotal = tổng các dòng;
+ * 0 ≤ discount ≤ subtotal; có giảm giá thì phải có mã; total = subtotal − discount; luôn có trạng thái.
+ * Chính sách khi đặt (chỉ kiểm tra ở place): tạm tính ≤ MAX_TOTAL_ON_PLACE.
  * Vòng đời (P29): chỉ đổi trạng thái qua pay/ship/deliver/cancel, theo bảng của OrderStatus.
- * Bất biến (immutable): mỗi bước chuyển trả về một Order MỚI.
+ * Khuyến mãi (P30): tối đa một mã, chỉ khi PENDING.
+ * Bất biến (immutable): mỗi thay đổi trả về một Order MỚI.
  */
 public final class Order {
 
@@ -26,10 +28,13 @@ public final class Order {
     private final Long id;
     private final String customerEmail;
     private final List<OrderLine> lines;
+    private final Money subtotal;
+    private final Money discount;
+    private final String promoCode;
     private final Money total;
     private final OrderStatus status;
 
-    private Order(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status) {
+    private Order(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status, Money discount, String promoCode) {
         if (customerEmail == null || customerEmail.isBlank()) {
             throw new OrderRuleViolationException("Đơn hàng phải có email khách hàng");
         }
@@ -48,34 +53,68 @@ public final class Order {
                 throw new IllegalArgumentException("Mọi dòng hàng phải cùng một loại tiền");
             }
         }
+        Money computedSubtotal = copy.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
+        Money appliedDiscount = discount == null ? Money.zero(currency) : discount;
+        if (!appliedDiscount.currency().equals(currency)) {
+            throw new IllegalArgumentException("Giảm giá phải cùng loại tiền với đơn");
+        }
+        if (appliedDiscount.isGreaterThan(computedSubtotal)) {
+            throw new OrderRuleViolationException("Giảm giá %s vượt quá tạm tính %s".formatted(appliedDiscount, computedSubtotal));
+        }
+        if (!appliedDiscount.isZero() && (promoCode == null || promoCode.isBlank())) {
+            throw new IllegalArgumentException("Giảm giá phải đi kèm mã khuyến mãi");
+        }
         this.id = id;
         this.customerEmail = customerEmail;
         this.lines = copy;
-        this.total = copy.stream().map(OrderLine::lineTotal).reduce(Money.zero(currency), Money::plus);
+        this.subtotal = computedSubtotal;
+        this.discount = appliedDiscount;
+        this.promoCode = promoCode;
+        this.total = computedSubtotal.minus(appliedDiscount);
         this.status = Objects.requireNonNull(status, "status");
     }
 
     /**
-     * Đặt đơn mới: bất biến cấu trúc + chính sách khi đặt. Chưa có id, trạng thái PENDING.
+     * Đặt đơn mới: bất biến cấu trúc + chính sách khi đặt. Chưa có id, trạng thái PENDING, chưa có mã.
      */
     public static Order place(String customerEmail, List<OrderLine> lines) {
-        Order order = new Order(null, customerEmail, lines, OrderStatus.PENDING);
-        if (order.total.isGreaterThan(MAX_TOTAL_ON_PLACE)) {
-            throw new OrderRuleViolationException("Tổng giá trị đơn hàng %s vượt hạn mức %s".formatted(order.total, MAX_TOTAL_ON_PLACE));
+        Order order = new Order(null, customerEmail, lines, OrderStatus.PENDING, null, null);
+        if (order.subtotal.isGreaterThan(MAX_TOTAL_ON_PLACE)) {
+            throw new OrderRuleViolationException("Tổng giá trị đơn hàng %s vượt hạn mức %s".formatted(order.subtotal, MAX_TOTAL_ON_PLACE));
         }
         return order;
+    }
+
+    /**
+     * Dựng lại đơn đã lưu, không có khuyến mãi.
+     */
+    public static Order restore(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status) {
+        return restore(id, customerEmail, lines, status, null, null);
     }
 
     /**
      * Dựng lại đơn đã lưu: CHỈ bất biến cấu trúc. Không áp chính sách khi đặt,
      * để đổi hạn mức sau này không làm đơn cũ "không đọc lên được".
      */
-    public static Order restore(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status) {
-        return new Order(Objects.requireNonNull(id, "id"), customerEmail, lines, status);
+    public static Order restore(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status, Money discount, String promoCode) {
+        return new Order(Objects.requireNonNull(id, "id"), customerEmail, lines, status, discount, promoCode);
     }
 
     /**
-     * Đã thanh toán. P30 (thanh toán) sẽ gọi bước này.
+     * Áp một mã khuyến mãi. Số giảm do Promotion (strategy) tính; Order chỉ kiểm tra bất biến.
+     */
+    public Order applyPromotion(String code, Money discountAmount) {
+        if (status != OrderStatus.PENDING) {
+            throw new OrderRuleViolationException("Chỉ áp mã khuyến mãi cho đơn chưa thanh toán");
+        }
+        if (promoCode != null) {
+            throw new OrderRuleViolationException("Đơn đã áp mã " + promoCode + ", mỗi đơn chỉ một mã");
+        }
+        return new Order(id, customerEmail, lines, status, discountAmount, Objects.requireNonNull(code, "code"));
+    }
+
+    /**
+     * Thanh toán đã được bảo đảm (đã trừ tiền, hoặc COD được chấp nhận).
      */
     public Order pay() {
         return transitionTo(OrderStatus.PAID);
@@ -90,7 +129,7 @@ public final class Order {
     }
 
     /**
-     * Huỷ được khi chưa giao (PENDING, PAID). Huỷ đơn đã thanh toán cần hoàn tiền (P30).
+     * Huỷ được khi chưa giao (PENDING, PAID). Huỷ đơn đã thanh toán cần hoàn tiền (chưa làm).
      */
     public Order cancel() {
         return transitionTo(OrderStatus.CANCELLED);
@@ -100,7 +139,7 @@ public final class Order {
         if (!status.canTransitionTo(target)) {
             throw new IllegalOrderStatusTransitionException(id, status, target);
         }
-        return new Order(id, customerEmail, lines, target);
+        return new Order(id, customerEmail, lines, target, discount, promoCode);
     }
 
     public Long id() {
@@ -115,6 +154,27 @@ public final class Order {
         return lines;
     }
 
+    /**
+     * Tổng các dòng, trước giảm giá.
+     */
+    public Money subtotal() {
+        return subtotal;
+    }
+
+    public Money discount() {
+        return discount;
+    }
+
+    /**
+     * null nếu không dùng mã.
+     */
+    public String promoCode() {
+        return promoCode;
+    }
+
+    /**
+     * Số phải trả = subtotal − discount.
+     */
     public Money total() {
         return total;
     }

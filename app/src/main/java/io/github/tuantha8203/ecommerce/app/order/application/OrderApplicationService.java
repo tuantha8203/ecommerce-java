@@ -2,16 +2,23 @@ package io.github.tuantha8203.ecommerce.app.order.application;
 
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.ChangeOrderStatusUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderCommand;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderResult;
+import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.IdempotencyStore;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderAuditLog;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderRepository;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.PaymentGateway;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.PaymentGateway.PaymentOutcome;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.ProductCatalog;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.StockReservation;
+import io.github.tuantha8203.ecommerce.app.order.application.promotion.PromotionCatalog;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
+import io.github.tuantha8203.ecommerce.app.order.domain.Promotion;
 
 import java.util.List;
 import java.util.Map;
@@ -29,10 +36,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Điều phối use case: lấy dữ liệu qua port ra, để domain quyết định, rồi lưu qua port ra.
- * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho.
+ * Không biết JPA, MongoDB, HTTP, hay module nào cung cấp tồn kho và thanh toán.
  */
 @Service
-public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase {
+public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase, PayOrderUseCase {
 
     static final int MAX_ATTEMPTS = 10;
 
@@ -43,25 +50,28 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     private final OrderAuditLog auditLog;
     private final StockReservation stock;
     private final IdempotencyStore idempotency;
+    private final PromotionCatalog promotions;
+    private final PaymentGateway payments;
     private final TransactionTemplate transactions;
 
-    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PlatformTransactionManager transactionManager) {
+    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PromotionCatalog promotions, PaymentGateway payments, PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalog = catalog;
         this.auditLog = auditLog;
         this.stock = stock;
         this.idempotency = idempotency;
+        this.promotions = promotions;
+        this.payments = payments;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    // ---------------------------------------------------------------- đặt hàng (P26–P28)
+    // ---------------------------------------------------------------- đặt hàng (P26–P28, P30: khuyến mãi)
 
     /**
      * KHÔNG @Transactional: lỗi tranh chấp làm hỏng transaction, nên vòng thử lại phải nằm NGOÀI transaction.
      * Hai loại lỗi được thử lại:
      * - ConcurrencyFailureException (xung đột version, chờ khoá quá lâu, deadlock): chờ rồi làm lại.
-     * - ConcurrentIdempotentRequestException (request trùng khoá đã commit trước): làm lại NGAY,
-     * lần sau sẽ tìm thấy khoá và trả lại đơn đã có.
+     * - ConcurrentIdempotentRequestException (request trùng khoá đã commit trước): làm lại NGAY.
      */
     @Override
     public PlaceOrderResult place(PlaceOrderCommand command) {
@@ -100,6 +110,12 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
         Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
+        if (command.promoCode() != null) {
+            // Strategy: chọn theo mã, KHÔNG có if/switch theo từng loại khuyến mãi ở đây
+            Promotion promotion = promotions.find(command.promoCode()).orElseThrow(() -> new UnknownPromotionException(command.promoCode()));
+            order = order.applyPromotion(promotion.code(), promotion.discountFor(order));
+        }
+
         quantitiesByProduct(lines).forEach(stock::reserve);
 
         Order saved = orders.save(order);
@@ -132,10 +148,32 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         }
     }
 
+    // ---------------------------------------------------------------- thanh toán (P30)
+
+    /**
+     * 1) Domain kiểm tra TRƯỚC: đơn đã thanh toán/đã huỷ thì không bao giờ gọi tới cổng thanh toán.
+     * 2) Thu tiền qua port (phương thức do strategy bên payment xử lý).
+     * 3) Bị từ chối: ném PaymentDeclinedException NHƯNG vẫn commit (noRollbackFor) → lần thử DECLINED được lưu.
+     */
+    @Override
+    @Transactional(noRollbackFor = PaymentDeclinedException.class)
+    public PayOrderResult payOrder(PayOrderCommand command) {
+        Order current = load(command.orderId());
+        Order paid = current.pay();
+        PaymentOutcome outcome = payments.pay(current.id(), current.total(), command.method(), command.paymentToken());
+        if (!outcome.accepted()) {
+            throw new PaymentDeclinedException(outcome.paymentId(), outcome.message());
+        }
+        return new PayOrderResult(orders.update(paid), outcome.paymentId(), outcome.method(), outcome.status(), outcome.message());
+    }
+
     // ---------------------------------------------------------------- vòng đời (P29)
     // Mỗi bước: đọc đơn → domain kiểm tra bước chuyển (TRƯỚC khi đụng tới kho) → việc kèm theo → lưu.
     // Không thử lại: hai thao tác đổi trạng thái cùng lúc thì bên thua nhận 409, tải lại rồi quyết định tiếp.
 
+    /**
+     * Admin xác nhận thủ công (ví dụ chuyển khoản đã đối soát). Khách thanh toán qua payOrder.
+     */
     @Override
     @Transactional
     public Order pay(Long orderId) {

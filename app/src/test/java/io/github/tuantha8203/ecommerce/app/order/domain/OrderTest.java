@@ -118,4 +118,33 @@ class OrderTest {
 
         assertThatThrownBy(cancelled::pay).isInstanceOf(IllegalOrderStatusTransitionException.class);
     }
+
+    @Test
+    @DisplayName("áp khuyến mãi: total = subtotal − discount, ghi nhớ mã")
+    void promotionReducesTotal() {
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2)))      // 300.000
+                .applyPromotion("SALE10", Money.vnd(30_000));
+
+        assertThat(order.subtotal()).isEqualTo(Money.vnd(300_000));
+        assertThat(order.discount()).isEqualTo(Money.vnd(30_000));
+        assertThat(order.total()).isEqualTo(Money.vnd(270_000));
+        assertThat(order.promoCode()).isEqualTo("SALE10");
+        assertThat(order.pay().total()).isEqualTo(Money.vnd(270_000)); // giảm giá đi theo qua các bước chuyển
+    }
+
+    @Test
+    @DisplayName("mỗi đơn chỉ một mã")
+    void onlyOnePromotionPerOrder() {
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2))).applyPromotion("SALE10", Money.vnd(30_000));
+
+        assertThatThrownBy(() -> order.applyPromotion("GIAM50K", Money.vnd(50_000))).isInstanceOf(OrderRuleViolationException.class);
+    }
+
+    @Test
+    @DisplayName("giảm giá vượt quá tạm tính bị từ chối")
+    void discountCannotExceedSubtotal() {
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1)));    // 150.000
+
+        assertThatThrownBy(() -> order.applyPromotion("X", Money.vnd(200_000))).isInstanceOf(OrderRuleViolationException.class);
+    }
 }

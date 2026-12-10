@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.out.persistence;
 
+import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderStatus;
@@ -27,7 +28,7 @@ import org.hibernate.annotations.BatchSize;
 
 /**
  * Hình dạng của bảng orders, CHỈ dùng trong adapter. Domain không biết class này tồn tại.
- * Money được "trải phẳng" thành 2 cột: total_amount + currency.
+ * Money được "trải phẳng" thành cột số + cột tiền tệ.
  */
 @Entity
 @Table(name = "orders")
@@ -41,10 +42,16 @@ public class OrderEntity {
     private String customerEmail;
 
     /**
-     * Lưu thừa để query/báo cáo bằng SQL; domain luôn tính lại từ các dòng.
+     * Số PHẢI TRẢ (sau giảm giá). Lưu thừa để query/báo cáo bằng SQL; domain luôn tính lại.
      */
     @Column(name = "total_amount", nullable = false, precision = 14, scale = 0)
     private BigDecimal totalAmount;
+
+    @Column(name = "discount_amount", nullable = false, precision = 14, scale = 0)
+    private BigDecimal discountAmount;
+
+    @Column(name = "promo_code", length = 32)
+    private String promoCode;
 
     /**
      * ISO 4217 (V8). Dòng hàng không có cột riêng: cùng tiền tệ với đơn là bất biến của aggregate.
@@ -79,15 +86,17 @@ public class OrderEntity {
     protected OrderEntity() {
     }
 
-    private OrderEntity(String customerEmail, BigDecimal totalAmount, String currency, OrderStatus status) {
-        this.customerEmail = customerEmail;
-        this.totalAmount = totalAmount;
-        this.currency = currency;
-        this.status = status;
+    private OrderEntity(Order order) {
+        this.customerEmail = order.customerEmail();
+        this.totalAmount = order.total().amount();
+        this.discountAmount = order.discount().amount();
+        this.promoCode = order.promoCode();
+        this.currency = order.currency().getCurrencyCode();
+        this.status = order.status();
     }
 
     static OrderEntity fromDomain(Order order) {
-        OrderEntity entity = new OrderEntity(order.customerEmail(), order.total().amount(), order.currency().getCurrencyCode(), order.status());
+        OrderEntity entity = new OrderEntity(order);
         for (OrderLine line : order.lines()) {
             entity.items.add(new OrderItemEntity(entity, line));
         }
@@ -96,7 +105,7 @@ public class OrderEntity {
 
     Order toDomain() {
         Currency orderCurrency = Currency.getInstance(currency);
-        return Order.restore(id, customerEmail, items.stream().map(item -> item.toDomain(orderCurrency)).toList(), status);
+        return Order.restore(id, customerEmail, items.stream().map(item -> item.toDomain(orderCurrency)).toList(), status, Money.of(discountAmount, orderCurrency), promoCode);
     }
 
     /**
