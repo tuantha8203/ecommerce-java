@@ -14,11 +14,12 @@ import org.springframework.context.annotation.Import;
  * Integration test: dựng cả app trên PostgreSQL trong container.
  * Mọi test class dùng CÙNG một cấu hình → Spring tái sử dụng một context (context caching)
  * → cả lần chạy chỉ khởi động MỘT container.
+ * orders.expiry.cron=-: tắt lịch chạy ngầm của job nhả hàng (P33); test tự gọi job khi cần.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest(properties = {"spring.jpa.properties.hibernate.generate_statistics=true", "orders.expiry.cron=-"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {
