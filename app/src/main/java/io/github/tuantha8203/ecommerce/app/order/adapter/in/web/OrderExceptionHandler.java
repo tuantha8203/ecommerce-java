@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.IdempotencyKeyReusedException;
 import io.github.tuantha8203.ecommerce.app.order.application.OrderConflictException;
 import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
@@ -38,6 +39,19 @@ class OrderExceptionHandler {
     @ExceptionHandler(OrderConflictException.class)
     ProblemDetail handleConflict(OrderConflictException ex, HttpServletRequest request) {
         return problem(409, "Xung đột khi giữ hàng", ex.getMessage(), request);
+    }
+
+    /**
+     * 422 (theo bản nháp IETF về Idempotency-Key): cùng khoá nhưng nội dung khác.
+     */
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail handleKeyReused(IdempotencyKeyReusedException ex, HttpServletRequest request) {
+        return problem(422, "Idempotency-Key đã dùng cho request khác", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidIdempotencyKeyException.class)
+    ProblemDetail handleInvalidKey(InvalidIdempotencyKeyException ex, HttpServletRequest request) {
+        return problem(400, "Idempotency-Key không hợp lệ", ex.getMessage(), request);
     }
 
     private static ProblemDetail problem(int status, String title, String detail, HttpServletRequest request) {

@@ -25,9 +25,9 @@ public record CreateOrderRequest(
     }
 
     /**
-     * Adapter đổi dữ liệu của web thành dữ liệu của use case.
+     * Adapter đổi dữ liệu của web (body + header) thành dữ liệu của use case.
      */
-    PlaceOrderCommand toCommand() {
-        return new PlaceOrderCommand(customerEmail, items.stream().map(line -> new PlaceOrderCommand.Line(line.productId(), line.quantity())).toList());
+    PlaceOrderCommand toCommand(String idempotencyKey) {
+        return new PlaceOrderCommand(customerEmail, items.stream().map(line -> new PlaceOrderCommand.Line(line.productId(), line.quantity())).toList(), idempotencyKey);
     }
 }
