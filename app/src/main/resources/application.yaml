@@ -6,6 +6,9 @@ spring:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:ecommerce}
     username: ${POSTGRES_USER:ecommerce}
     password: ${POSTGRES_PASSWORD:ecommerce_dev_pw}
+    hikari:
+      # Không bao giờ chờ khoá mãi mãi: quá 5 giây thì PostgreSQL báo lỗi 55P03 → thử lại hoặc trả lỗi rõ ràng
+      connection-init-sql: "SET lock_timeout = '5s'"
   jpa:
     hibernate:
       # Schema do Flyway quản lý. Hibernate chỉ kiểm tra entity khớp schema, lệch thì không khởi động.
@@ -45,6 +48,10 @@ catalog:
 cart:
   # Gia hạn ở mỗi lần ghi (sliding): giỏ không ai đụng tới trong 30 ngày thì Redis tự xoá
   ttl: 30d
+
+inventory:
+  # pessimistic (ADR-003, mặc định) hoặc optimistic (P26). Đổi khi chạy: --inventory.locking=pessimistic
+  locking: pessimistic
 
 management:
   endpoints:

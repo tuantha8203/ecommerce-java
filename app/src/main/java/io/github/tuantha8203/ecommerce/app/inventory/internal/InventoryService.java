@@ -4,31 +4,45 @@ import io.github.tuantha8203.ecommerce.app.catalog.ProductLookup;
 import io.github.tuantha8203.ecommerce.app.inventory.Inventory;
 
 import java.time.Clock;
+import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class InventoryService implements Inventory {
 
+    private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
+
     private final StockItemRepository stockItems;
     private final ProductLookup products;
     private final Clock clock;
+    private final LockingMode lockingMode;
 
-    InventoryService(StockItemRepository stockItems, ProductLookup products, Clock clock) {
+    InventoryService(StockItemRepository stockItems, ProductLookup products, Clock clock, @Value("${inventory.locking:pessimistic}") LockingMode lockingMode) {
         this.stockItems = stockItems;
         this.products = products;
         this.clock = clock;
+        this.lockingMode = lockingMode;
+        log.info("Giữ hàng dùng {} locking", lockingMode);
     }
 
     /**
-     * REQUIRED: tham gia transaction của đơn hàng. Chỉ sửa entity trong bộ nhớ; UPDATE kèm kiểm tra version
-     * được Hibernate gửi lúc flush/commit (dirty checking, P11).
+     * REQUIRED: tham gia transaction của đơn hàng.
+     * OPTIMISTIC: đọc thường, xung đột lộ ra lúc commit. PESSIMISTIC: khoá dòng ngay khi đọc.
+     * Cả hai đều giữ @Version: với pessimistic, kiểm tra version luôn qua (không ai ghi chen được).
      */
     @Override
     @Transactional
     public void reserve(Long productId, int quantity) {
-        stockItems.findById(productId).ifPresent(item -> item.reserve(quantity, clock.instant()));
+        Optional<StockItem> item = switch (lockingMode) {
+            case OPTIMISTIC -> stockItems.findById(productId);
+            case PESSIMISTIC -> stockItems.findForUpdate(productId);
+        };
+        item.ifPresent(stock -> stock.reserve(quantity, clock.instant()));
     }
 
     @Transactional(readOnly = true)

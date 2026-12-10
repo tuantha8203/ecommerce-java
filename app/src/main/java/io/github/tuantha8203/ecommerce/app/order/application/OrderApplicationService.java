@@ -17,7 +17,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,8 +49,9 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     }
 
     /**
-     * KHÔNG @Transactional: xung đột version (optimistic locking) chỉ lộ ra lúc COMMIT, khi transaction đã hỏng.
-     * Vì vậy vòng thử lại phải nằm NGOÀI transaction: mỗi lần thử là một transaction mới, đọc lại tồn kho mới nhất.
+     * KHÔNG @Transactional: lỗi tranh chấp làm hỏng transaction, nên vòng thử lại phải nằm NGOÀI transaction.
+     * ConcurrencyFailureException là lớp cha của: xung đột version (optimistic), hết thời gian chờ khoá
+     * và deadlock (pessimistic). Đều là lỗi TẠM THỜI: thử lại có thể thành công.
      */
     @Override
     public Order placeOrder(PlaceOrderCommand command) {
@@ -58,24 +59,25 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
         for (int attempt = 1; ; attempt++) {
             try {
                 return transactions.execute(status -> placeOnce(command));
-            } catch (OptimisticLockingFailureException e) {
+            } catch (ConcurrencyFailureException e) {
                 if (attempt >= MAX_ATTEMPTS) {
                     throw new OrderConflictException(attempt, e);
                 }
-                log.info("Xung đột tồn kho khi đặt hàng, thử lại lần {}", attempt + 1);
+                log.info("Xung đột tồn kho ({}), thử lại lần {}", e.getClass().getSimpleName(), attempt + 1);
                 backOff(attempt);
             }
         }
     }
 
     /**
-     * Một lần thử, trong MỘT transaction: dựng đơn, giữ hàng, lưu đơn. Commit thì UPDATE tồn kho kèm kiểm tra version.
+     * Một lần thử, trong MỘT transaction: dựng đơn, giữ hàng, lưu đơn.
      */
     private Order placeOnce(PlaceOrderCommand command) {
         List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
         Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
-        // Gộp các dòng cùng sản phẩm; TreeMap: giữ hàng theo productId tăng dần
+        // Gộp các dòng cùng sản phẩm. TreeMap: luôn khoá theo productId TĂNG DẦN → hai đơn không thể
+        // mỗi bên giữ một khoá rồi chờ khoá của bên kia (deadlock).
         Map<Long, Integer> quantities = new TreeMap<>();
         lines.forEach(line -> quantities.merge(line.productId(), line.quantity(), Integer::sum));
         quantities.forEach(stock::reserve);

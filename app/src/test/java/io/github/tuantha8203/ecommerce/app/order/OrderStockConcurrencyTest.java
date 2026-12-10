@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * DoD P26: nhiều người cùng mua một món ít hàng. KHÔNG @Transactional: mỗi đơn commit thật.
  */
 @IntegrationTest
-@DisplayName("Giữ hàng bằng optimistic locking khi đặt hàng đồng thời")
+@DisplayName("Giữ hàng khi đặt hàng đồng thời (mặc định: pessimistic, ADR-003)")
 class OrderStockConcurrencyTest {
 
     private static final int STOCK = 10;
