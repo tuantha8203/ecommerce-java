@@ -1,0 +1,50 @@
+server:
+  # P42: địa chỉ DUY NHẤT client cần biết. 8080 (monolith) và 8081 (catalog) trở thành địa chỉ nội bộ
+  port: ${GATEWAY_PORT:8000}
+
+spring:
+  application:
+    name: gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Giống hệt monolith và catalog-service: cùng realm, cùng audience
+          issuer-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce
+          jwk-set-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce/protocol/openid-connect/certs
+          audiences: ecommerce-api
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # P42: có property này thì gateway mới gắn X-Forwarded-Host/Port/Proto (địa chỉ client thật sự gọi)
+          # khi chuyển request đi. Giá trị là regex các proxy ĐỨNG TRƯỚC gateway mà ta tin header X-Forwarded của chúng.
+          # Hiện không có proxy nào đứng trước (client gọi thẳng :8000) → '^$' không khớp IP nào = không tin ai:
+          # header X-Forwarded do client tự gửi lên bị bỏ, chỉ dùng header gateway tự tạo. P67 (Ingress) sẽ đổi giá trị này.
+          trusted-proxies: '^$'
+          # Duyệt route THEO THỨ TỰ, route đầu tiên khớp thì thắng: route chặn phải đứng trước route catalog
+          routes:
+            # API nội bộ (monolith gọi catalog). Client bên ngoài không được thấy: trả 404 ngay tại cổng
+            - id: block-internal-summaries
+              uri: no://op
+              predicates:
+                - Path=/api/v1/products/summaries
+              filters:
+                - SetStatus=404
+
+            # /api/v1/products/** khớp cả /api/v1/products (** = không hoặc nhiều đoạn đường dẫn)
+            - id: catalog
+              uri: http://localhost:${CATALOG_PORT:8081}
+              predicates:
+                - Path=/api/v1/products/**,/api/v1/admin/catalog/**
+
+            - id: monolith
+              uri: http://localhost:${APP_PORT:8080}
+              predicates:
+                - Path=/api/v1/orders/**,/api/v1/cart/**,/api/v1/admin/inventory/**,/api/v1/payment-methods/**,/api/v1/shipping/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -1,6 +1,11 @@
 server:
   # 8080 là monolith, 8180 là Keycloak
   port: ${CATALOG_PORT:8081}
+  # P42: đứng sau gateway. Tomcat (RemoteIpValve) đọc X-Forwarded-Host/Port/Proto để dựng URL (vd. header Location)
+  # theo địa chỉ client gọi (:8000), không theo địa chỉ nội bộ (:8081).
+  # "native" CHỈ tin header khi request đến từ IP nội bộ (127.x, 10.x, 192.168.x…): ai đó gọi thẳng :8081
+  # từ ngoài và gửi kèm X-Forwarded-Host giả sẽ bị bỏ qua. "framework" thì tin mọi nơi, kém an toàn hơn.
+  forward-headers-strategy: native
 
 spring:
   application:
