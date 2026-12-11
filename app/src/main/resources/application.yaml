@@ -39,6 +39,10 @@ spring:
       # Chỉ dùng Redis làm cache, không có Redis repository. Tắt để Spring Data không dò repository của JPA/Mongo.
       repositories:
         enabled: false
+  config:
+    # P35: đọc .env ở thư mục đang chạy (gốc repo, khi chạy java -jar) như một file properties.
+    # optional: không có file (test, CI) thì bỏ qua. Biến môi trường thật vẫn được ưu tiên hơn.
+    import: optional:file:.env[.properties]
 
 catalog:
   cache:
@@ -87,6 +91,12 @@ storage:
     secret-key: test
     # URL để HIỂN THỊ ảnh. P84 đổi thành domain CloudFront.
     public-base-url: http://localhost:${LOCALSTACK_PORT:4566}/ecommerce-product-images
+
+app:
+  security:
+    # P35 (tạm): 2 user trong bộ nhớ. KHÔNG có giá trị mặc định: thiếu trong .env/biến môi trường → app không khởi động.
+    admin-password: ${APP_ADMIN_PASSWORD}
+    customer-password: ${APP_CUSTOMER_PASSWORD}
 
 management:
   endpoints:
