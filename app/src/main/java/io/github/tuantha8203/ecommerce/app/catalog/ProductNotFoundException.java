@@ -1,6 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
-import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
+import io.github.tuantha8203.ecommerce.common.error.ResourceNotFoundException;
 
 public class ProductNotFoundException extends ResourceNotFoundException {
 

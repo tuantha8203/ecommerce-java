@@ -14,7 +14,7 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderC
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
 import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
-import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
+import io.github.tuantha8203.ecommerce.common.error.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;

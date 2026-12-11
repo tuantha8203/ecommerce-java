@@ -1,6 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.cart;
 
-import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
+import io.github.tuantha8203.ecommerce.common.error.ResourceNotFoundException;
 
 class CartItemNotFoundException extends ResourceNotFoundException {
 

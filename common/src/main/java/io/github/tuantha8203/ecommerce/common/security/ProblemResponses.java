@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.security;
+package io.github.tuantha8203.ecommerce.common.security;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,15 +12,14 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 401/403 xảy ra TRONG filter, trước khi tới DispatcherServlet: GlobalExceptionHandler không bao giờ thấy chúng.
  * Vì vậy phải tự viết response, theo cùng khung Problem Details (RFC 9457) như mọi lỗi khác.
+ * P40: bean do ProblemResponsesAutoConfiguration tạo; mỗi service gắn vào SecurityFilterChain của mình.
  */
-@Component
-class ProblemResponses {
+public class ProblemResponses {
 
     /**
      * Đặt status và header WWW-Authenticate đúng RFC 6750: "Bearer" hoặc "Bearer error="invalid_token", error_description="…"".
@@ -29,14 +28,14 @@ class ProblemResponses {
 
     private final JsonMapper json;
 
-    ProblemResponses(JsonMapper json) {
+    public ProblemResponses(JsonMapper json) {
         this.json = json;
     }
 
     /**
      * AuthenticationEntryPoint: không có token, hoặc token bị từ chối (sai chữ ký, sai iss/aud, hết hạn…).
      */
-    void unauthorized(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
+    public void unauthorized(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException, ServletException {
         bearer.commence(request, response, ex);
         if (ex instanceof OAuth2AuthenticationException) {
@@ -59,7 +58,7 @@ class ProblemResponses {
     /**
      * AccessDeniedHandler: token hợp lệ, nhưng không có role cần thiết.
      */
-    void forbidden(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
+    public void forbidden(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException {
         write(request, response, HttpStatus.FORBIDDEN, "Không có quyền", "Tài khoản này không được phép dùng API này.");
     }

@@ -1,6 +1,6 @@
-package io.github.tuantha8203.ecommerce.app.shared.web;
+package io.github.tuantha8203.ecommerce.common.web;
 
-import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
+import io.github.tuantha8203.ecommerce.common.error.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Comparator;

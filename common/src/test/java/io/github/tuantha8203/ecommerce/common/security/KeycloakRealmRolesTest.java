@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.security;
+package io.github.tuantha8203.ecommerce.common.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

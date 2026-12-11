@@ -1,8 +1,8 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.shared.web.ApiProblem;
-import io.github.tuantha8203.ecommerce.app.shared.web.ApiValidationProblem;
+import io.github.tuantha8203.ecommerce.common.web.ApiProblem;
+import io.github.tuantha8203.ecommerce.common.web.ApiValidationProblem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;

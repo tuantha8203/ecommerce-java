@@ -1,5 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.security;
 
+import io.github.tuantha8203.ecommerce.common.security.KeycloakRealmRoles;
+import io.github.tuantha8203.ecommerce.common.security.ProblemResponses;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -146,9 +148,6 @@ class SecurityConfig {
      * (mặc định là "sub", một UUID khó đọc trong log).
      */
     static JwtAuthenticationConverter keycloakJwtConverter() {
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(KeycloakRealmRoles::fromJwt);
-        converter.setPrincipalClaimName("preferred_username");
-        return converter;
+        return KeycloakRealmRoles.jwtAuthenticationConverter(); // P40: logic ở common, dùng chung với catalog-service
     }
 }

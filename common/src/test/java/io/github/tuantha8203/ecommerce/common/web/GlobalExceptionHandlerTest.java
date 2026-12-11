@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.shared.web;
+package io.github.tuantha8203.ecommerce.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
