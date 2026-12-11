@@ -162,7 +162,7 @@ class SecurityRulesTest {
     @Test
     @DisplayName("filter chain: nạp context → xác thực Bearer → dịch lỗi → phân quyền, đúng thứ tự")
     void filterChainOrder() {
-        List<String> filters = filterChainProxy.getFilterChains().getFirst().getFilters().stream().map(Filter::getClass).map(Class::getSimpleName).toList();
+        List<String> filters = filterChainProxy.getFilterChains().getLast().getFilters().stream().map(Filter::getClass).map(Class::getSimpleName).toList();
 
         assertThat(filters).containsSubsequence("SecurityContextHolderFilter", "BearerTokenAuthenticationFilter", "AnonymousAuthenticationFilter", "ExceptionTranslationFilter", "AuthorizationFilter");
         assertThat(filters).doesNotContain("BasicAuthenticationFilter");
