@@ -43,6 +43,16 @@ spring:
     # P35: đọc .env ở thư mục đang chạy (gốc repo, khi chạy java -jar) như một file properties.
     # optional: không có file (test, CI) thì bỏ qua. Biến môi trường thật vẫn được ưu tiên hơn.
     import: optional:file:.env[.properties]
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # iss trong token phải ĐÚNG chuỗi này (kể cả host và port): token lấy qua 127.0.0.1 sẽ bị từ chối
+          issuer-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce
+          # Có jwk-set-uri: app KHÔNG gọi Keycloak lúc khởi động; tải khoá công khai ở token đầu tiên rồi cache
+          jwk-set-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce/protocol/openid-connect/certs
+          # Chỉ nhận token có "aud" chứa ecommerce-api
+          audiences: ecommerce-api
 
 catalog:
   cache:
@@ -91,12 +101,6 @@ storage:
     secret-key: test
     # URL để HIỂN THỊ ảnh. P84 đổi thành domain CloudFront.
     public-base-url: http://localhost:${LOCALSTACK_PORT:4566}/ecommerce-product-images
-
-app:
-  security:
-    # P35 (tạm): 2 user trong bộ nhớ. KHÔNG có giá trị mặc định: thiếu trong .env/biến môi trường → app không khởi động.
-    admin-password: ${APP_ADMIN_PASSWORD}
-    customer-password: ${APP_CUSTOMER_PASSWORD}
 
 management:
   endpoints:

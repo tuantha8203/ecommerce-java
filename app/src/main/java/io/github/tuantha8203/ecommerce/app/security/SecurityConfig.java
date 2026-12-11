@@ -1,23 +1,19 @@
 package io.github.tuantha8203.ecommerce.app.security;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.util.Assert;
 
 /**
- * Authentication = "bạn là ai" (HTTP Basic + BCrypt) → sai/thiếu: 401.
- * Authorization  = "bạn được làm gì" (luật theo URL + method) → không đủ quyền: 403.
+ * Authentication = "bạn là ai": access token JWT do Keycloak ký (P36) → thiếu/sai/hết hạn: 401.
+ * Authorization  = "bạn được làm gì": luật theo URL + method, GIỮ NGUYÊN từ P35 → không đủ quyền: 403.
+ * App không còn giữ mật khẩu nào: kiểm chữ ký bằng khoá công khai của Keycloak (JwtDecoder do Spring Boot tạo
+ * từ spring.security.oauth2.resourceserver.jwt.*: chữ ký, iss, aud, exp/nbf).
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -39,30 +35,22 @@ class SecurityConfig {
                         // 4. Công khai
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/payment-methods", "/api/v1/shipping/quotes").permitAll().requestMatchers("/api/v1/cart/**").permitAll() // giỏ hàng dùng được cả khi chưa đăng nhập (spec)
                         // 5. Mặc định: endpoint mới quên khai báo → chỉ ADMIN, không vô tình mở cho cả thế giới
-                        .anyRequest().hasRole("ADMIN")).httpBasic(basic -> basic.authenticationEntryPoint(problems::unauthorized)).exceptionHandling(errors -> errors.authenticationEntryPoint(problems::unauthorized).accessDeniedHandler(problems::forbidden))
-                // Không session: mỗi request tự chứng minh danh tính (Basic bây giờ, JWT ở P36)
+                        .anyRequest().hasRole("ADMIN")).oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakJwtConverter())).authenticationEntryPoint(problems::unauthorized)).exceptionHandling(errors -> errors.authenticationEntryPoint(problems::unauthorized).accessDeniedHandler(problems::forbidden))
+                // Không session: mỗi request mang token của nó
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // CSRF lợi dụng việc trình duyệt TỰ gửi cookie. API stateless không dùng cookie đăng nhập → tắt (xem learn note về Basic)
+                // CSRF lợi dụng việc trình duyệt TỰ gửi cookie/Basic. Bearer token không bao giờ được gửi tự động → tắt an toàn
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
     }
 
     /**
-     * "{bcrypt}$2a$10$…": DelegatingPasswordEncoder ghi kèm thuật toán → sau này đổi thuật toán mà hash cũ vẫn kiểm được.
+     * Role lấy từ realm_access.roles (Keycloak), không từ "scope". Tên người dùng lấy từ preferred_username
+     * (mặc định là "sub", một UUID khó đọc trong log).
      */
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
-
-    /**
-     * P35 tạm thời. Có bean này thì Spring Boot không tự tạo user "user" với mật khẩu in ra log nữa.
-     * Mật khẩu chỉ nằm trong bộ nhớ dưới dạng hash; bản rõ đến từ .env.
-     */
-    @Bean
-    UserDetailsService users(PasswordEncoder encoder, @Value("${app.security.admin-password}") String adminPassword, @Value("${app.security.customer-password}") String customerPassword) {
-        Assert.hasText(adminPassword, "APP_ADMIN_PASSWORD đang rỗng: điền vào .env");
-        Assert.hasText(customerPassword, "APP_CUSTOMER_PASSWORD đang rỗng: điền vào .env");
-        return new InMemoryUserDetailsManager(User.withUsername("admin").password(encoder.encode(adminPassword)).roles("ADMIN").build(), User.withUsername("customer").password(encoder.encode(customerPassword)).roles("CUSTOMER").build());
+    static JwtAuthenticationConverter keycloakJwtConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(KeycloakRealmRoles::fromJwt);
+        converter.setPrincipalClaimName("preferred_username");
+        return converter;
     }
 }

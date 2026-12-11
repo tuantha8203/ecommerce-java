@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    static final String BASIC_AUTH = "basicAuth";
+    static final String BEARER_AUTH = "bearerAuth";
 
     @Bean
     OpenAPI ecommerceOpenApi() {
@@ -22,7 +22,7 @@ public class OpenApiConfig {
                 Mọi lỗi trả về theo chuẩn **Problem Details (RFC 9457)**, \
                 `Content-Type: application/problem+json`.
                 
-                Đăng nhập (P35, tạm thời): HTTP Basic với user `admin` hoặc `customer`. \
-                401 = chưa đăng nhập hoặc sai mật khẩu, 403 = không đủ quyền.""").contact(new Contact().name("tuantha8203").url("https://github.com/tuantha8203/ecommerce-java"))).components(new Components().addSecuritySchemes(BASIC_AUTH, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("basic"))).addSecurityItem(new SecurityRequirement().addList(BASIC_AUTH));
+                Đăng nhập: lấy access token từ Keycloak (realm `ecommerce`, client `ecommerce-cli`) rồi bấm **Authorize**. \
+                401 = thiếu/sai/hết hạn token, 403 = không đủ quyền.""").contact(new Contact().name("tuantha8203").url("https://github.com/tuantha8203/ecommerce-java"))).components(new Components().addSecuritySchemes(BEARER_AUTH, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))).addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH));
     }
 }
