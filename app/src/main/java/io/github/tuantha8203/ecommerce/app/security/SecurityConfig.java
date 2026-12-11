@@ -38,7 +38,8 @@ class SecurityConfig {
      * Swagger UI là trang HTML có script/style của chính nó: chỉ cho phép tải từ cùng origin.
      */
     static final String SWAGGER_CSP =
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'";
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+                    + " frame-ancestors 'none'";
 
     /**
      * Chuỗi cho Swagger UI và OpenAPI: công khai, CSP nới hơn API. @Order(1): xét TRƯỚC chuỗi API;

@@ -28,10 +28,11 @@ interface OrderJpaRepository extends JpaRepository<OrderEntity, Long> {
      * Dùng index (status, created_at) ở V15.
      */
     @Query(value = """
-            select id from orders
-            where status = 'PENDING' and created_at < :cutoff and expiry_failed_at is null
-            order by created_at, id
-            limit :limit""", nativeQuery = true)
+        select id from orders
+        where status = 'PENDING' and created_at < :cutoff and expiry_failed_at is null
+        order by created_at, id
+        limit :limit\
+        """, nativeQuery = true)
     List<Long> findExpirableIds(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
 
     /**
@@ -39,7 +40,8 @@ interface OrderJpaRepository extends JpaRepository<OrderEntity, Long> {
      */
     @Modifying
     @Query(value = """
-            update orders set expiry_failed_at = :at, expiry_error = :error
-            where id = :id and status = 'PENDING'""", nativeQuery = true)
+        update orders set expiry_failed_at = :at, expiry_error = :error
+        where id = :id and status = 'PENDING'\
+        """, nativeQuery = true)
     int markExpiryFailed(@Param("id") Long id, @Param("error") String error, @Param("at") Instant at);
 }

@@ -29,9 +29,9 @@ final class LocalStackAuthToken {
                 return token.get();
             }
         }
-        throw new IllegalStateException(
-                "Thiếu " + NAME
-                        + ": điền vào .env ở thư mục gốc repo (xem .env.example) hoặc export biến môi trường. KHÔNG commit token.");
+        throw new IllegalStateException("Thiếu " + NAME
+                + ": điền vào .env ở thư mục gốc repo (xem .env.example) hoặc export biến môi trường. KHÔNG"
+                + " commit token.");
     }
 
     private static Optional<String> fromDotEnv(Path file) {

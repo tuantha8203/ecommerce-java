@@ -37,8 +37,8 @@ public class ProductImageController {
     @PostMapping
     @Operation(
             summary = "Bước 3: xác nhận ảnh đã upload, gắn vào sản phẩm",
-            description =
-                    "App kiểm tra object trên S3 (có thật, đúng loại, đúng cỡ) rồi lưu URL. Gọi lại với cùng key: không lỗi, không trùng.")
+            description = "App kiểm tra object trên S3 (có thật, đúng loại, đúng cỡ) rồi lưu URL. Gọi lại với cùng key:"
+                    + " không lỗi, không trùng.")
     public ProductResponse confirm(
             @Parameter(example = "1") @PathVariable Long id, @Valid @RequestBody ConfirmImageRequest request) {
         return service.confirm(id, request.key());

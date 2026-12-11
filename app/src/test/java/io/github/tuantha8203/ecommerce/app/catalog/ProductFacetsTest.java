@@ -144,8 +144,8 @@ class ProductFacetsTest {
     void updatingProductKeepsRating() throws Exception {
         rebuildRatings();
         String body = """
-                {"sku":"FC-%s-3","name":"San pham 3 moi","price":650000,"categoryId":%d,"brand":"B"}
-                """.formatted(suffix, categoryId);
+            {"sku":"FC-%s-3","name":"San pham 3 moi","price":650000,"categoryId":%d,"brand":"B"}
+            """.formatted(suffix, categoryId);
 
         mockMvc.perform(put("/api/v1/products/" + p3)
                         .contentType(MediaType.APPLICATION_JSON)
