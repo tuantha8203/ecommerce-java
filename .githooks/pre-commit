@@ -1,0 +1,13 @@
+#!/bin/sh
+# P39: chặn commit có secret TRƯỚC khi nó vào lịch sử git.
+# Bật một lần cho mỗi bản clone:  git config core.hooksPath .githooks
+# Chỉ quét thay đổi đã stage (--staged), che giá trị secret trong output (--redact).
+set -eu
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  # Fail CLOSED: thiếu công cụ thì không cho commit, thay vì lặng lẽ bỏ qua kiểm tra.
+  echo "pre-commit: không tìm thấy gitleaks. Cài theo docs/security/secrets.md rồi commit lại." >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --verbose --config .gitleaks.toml

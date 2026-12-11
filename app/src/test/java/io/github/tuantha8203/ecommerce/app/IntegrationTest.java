@@ -20,7 +20,12 @@ import org.springframework.context.annotation.Import;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-@SpringBootTest(properties = {"spring.jpa.properties.hibernate.generate_statistics=true", "orders.expiry.cron=-"})
+@SpringBootTest(properties = {
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "orders.expiry.cron=-",
+        // P39: application.yaml không còn mật khẩu mặc định. Giá trị test-only chỉ để placeholder có giá trị;
+        // kết nối thật do @ServiceConnection (Testcontainers) quyết định.
+        "POSTGRES_PASSWORD=test-only", "MONGO_PASSWORD=test-only", "REDIS_PASSWORD=test-only"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, TestSecurityConfiguration.class, TestJwtConfiguration.class})
 public @interface IntegrationTest {

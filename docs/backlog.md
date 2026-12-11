@@ -17,3 +17,4 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
 - [ ] **Email trong URL** (ZAP P38, "Sensitive Information in URL"): `GET /orders?customerEmail=` (chỉ ADMIN) đưa email vào log truy cập/proxy. Đổi sang tra theo id khách hoặc POST tìm kiếm.
 - [ ] **Gộp giỏ khách vào giỏ người dùng khi đăng nhập** (spec: "giỏ còn nguyên khi đăng nhập lại"): `cart:g:{uuid}` → `cart:u:{sub}`, cộng dồn có giới hạn, trong Lua.
 - [ ] **ZAP quét chủ động có xác thực** (P38 chỉ quét thụ động, ẩn danh): chạy trong CI ở P73 với token Keycloak của user test.
+- [ ] **gitleaks trong CI** (P39 → P73): hook pre-commit bỏ qua được bằng `--no-verify` và không chạy ở máy chưa bật `core.hooksPath`. CI phải quét mọi PR bằng cùng `.gitleaks.toml`.

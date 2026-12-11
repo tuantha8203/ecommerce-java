@@ -1,0 +1,23 @@
+title = "ecommerce-java"
+
+# Giữ ~200 quy tắc mặc định (AWS key, GitHub token, private key, generic-api-key…), thêm quy tắc riêng bên dưới.
+[extend]
+useDefault = true
+
+# Quy tắc mặc định generic-api-key chỉ bắt chuỗi TRÔNG NGẪU NHIÊN (entropy cao) đi kèm từ khoá.
+# P39 cho thấy nó bỏ sót gần hết .env: mật khẩu kiểu "ecommerce_dev_pw" có entropy thấp.
+# Trong file .env*, mọi biến *PASSWORD*/*SECRET*/*TOKEN*… có giá trị đều là secret, bất kể trông thế nào.
+[[rules]]
+id = "dotenv-secret"
+description = "Biến bí mật có giá trị trong file .env*"
+path = '''(^|/)\.env[^/]*$'''
+regex = '''(?m)^\s*(?:export\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*=\s*['"]?([^\s'"#]+)'''
+secretGroup = 1
+keywords = ["password", "passwd", "secret", "token", "api_key", "private_key"]
+
+# Ngoại lệ DUY NHẤT: .env.example cố ý chứa mật khẩu dev (DB local, cổng chỉ mở trên 127.0.0.1)
+# để `cp .env.example .env` chạy được ngay. Chỉ miễn quy tắc này: token thật (entropy cao)
+# dán vào .env.example vẫn bị generic-api-key bắt.
+[[rules.allowlists]]
+description = "Mật khẩu dev cố ý công khai trong .env.example"
+paths = ['''(^|/)\.env\.example$''']
