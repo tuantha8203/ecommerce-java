@@ -54,6 +54,11 @@ spring:
           # Chỉ nhận token có "aud" chứa ecommerce-api
           audiences: ecommerce-api
 
+app:
+  cors:
+    # Origin (scheme + host + port) của frontend được gọi API từ trình duyệt. Nhiều origin: phân tách bằng dấu phẩy. KHÔNG dùng "*".
+    allowed-origins: http://localhost:3000
+
 catalog:
   cache:
     # Lưới an toàn cho thay đổi không đi qua API (job tính điểm đánh giá, sửa tay trong mongosh…)
