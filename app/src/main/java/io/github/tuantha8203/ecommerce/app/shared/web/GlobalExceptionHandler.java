@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 
 /**
  * Một chỗ duy nhất biến exception thành response lỗi theo chuẩn Problem Details (RFC 9457).
@@ -77,6 +79,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Xung đột dữ liệu");
         problem.setInstance(URI.create(request.getRequestURI()));
         return problem;
+    }
+
+    /**
+     * P37: @PreAuthorize ném AccessDeniedException BÊN TRONG controller (lỗi ở filter thì không tới đây).
+     * Không có handler này, handler Exception.class bên dưới sẽ biến "không có quyền" thành 500.
+     * Ném lại: exception ra khỏi DispatcherServlet, ExceptionTranslationFilter trả 401/403 như mọi lỗi phân quyền khác.
+     */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    void rethrowSecurityException(RuntimeException ex) {
+        throw ex;
     }
 
     /**
