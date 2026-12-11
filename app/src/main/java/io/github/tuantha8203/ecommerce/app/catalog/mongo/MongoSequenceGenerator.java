@@ -24,7 +24,12 @@ public class MongoSequenceGenerator {
     }
 
     public long next(String sequenceName) {
-        Counter counter = mongo.findAndModify(query(where("_id").is(sequenceName)), new Update().inc("value", 1), FindAndModifyOptions.options().returnNew(true).upsert(true), // chưa có thì tạo, trả về giá trị SAU khi tăng
+        Counter counter = mongo.findAndModify(
+                query(where("_id").is(sequenceName)),
+                new Update().inc("value", 1),
+                FindAndModifyOptions.options()
+                        .returnNew(true)
+                        .upsert(true), // chưa có thì tạo, trả về giá trị SAU khi tăng
                 Counter.class);
         return counter.value();
     }
@@ -38,6 +43,5 @@ public class MongoSequenceGenerator {
     }
 
     @Document(collection = "counters")
-    public record Counter(@Id String id, long value) {
-    }
+    public record Counter(@Id String id, long value) {}
 }

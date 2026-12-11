@@ -4,11 +4,9 @@ import io.github.tuantha8203.ecommerce.app.order.event.OrderCancelled;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderEvent;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderPaid;
-
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -41,12 +39,18 @@ class OrderEmailNotifier {
 
     @TransactionalEventListener
     public void onCreated(OrderCreated event) {
-        send(event, "Đơn hàng #%d đã được đặt lúc %s. Tổng thanh toán: %s %s".formatted(event.orderId(), time(event), event.total().toPlainString(), event.currency()));
+        send(
+                event,
+                "Đơn hàng #%d đã được đặt lúc %s. Tổng thanh toán: %s %s"
+                        .formatted(event.orderId(), time(event), event.total().toPlainString(), event.currency()));
     }
 
     @TransactionalEventListener
     public void onPaid(OrderPaid event) {
-        send(event, "Đơn hàng #%d đã được thanh toán (%s) lúc %s".formatted(event.orderId(), event.paymentMethod(), time(event)));
+        send(
+                event,
+                "Đơn hàng #%d đã được thanh toán (%s) lúc %s"
+                        .formatted(event.orderId(), event.paymentMethod(), time(event)));
     }
 
     @TransactionalEventListener
@@ -58,7 +62,8 @@ class OrderEmailNotifier {
         try {
             sender.send(event.customerEmail(), message);
         } catch (RuntimeException e) {
-            log.error("Không gửi được thông báo {} cho đơn #{}", event.getClass().getSimpleName(), event.orderId(), e);
+            log.error(
+                    "Không gửi được thông báo {} cho đơn #{}", event.getClass().getSimpleName(), event.orderId(), e);
         }
     }
 

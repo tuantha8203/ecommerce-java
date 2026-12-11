@@ -25,7 +25,8 @@ class Giam50kPromotion implements Promotion {
     @Override
     public Money discountFor(Order order) {
         if (MIN_SUBTOTAL.isGreaterThan(order.subtotal())) {
-            throw new PromotionNotApplicableException("Đơn từ %s mới dùng được mã %s (đơn này %s)".formatted(MIN_SUBTOTAL, code(), order.subtotal()));
+            throw new PromotionNotApplicableException(
+                    "Đơn từ %s mới dùng được mã %s (đơn này %s)".formatted(MIN_SUBTOTAL, code(), order.subtotal()));
         }
         return DISCOUNT;
     }

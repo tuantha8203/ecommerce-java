@@ -3,9 +3,7 @@ package io.github.tuantha8203.ecommerce.app.payment.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.payment.PaymentStatus;
-
 import java.math.BigDecimal;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

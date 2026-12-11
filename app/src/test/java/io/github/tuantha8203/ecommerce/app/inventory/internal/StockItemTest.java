@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.tuantha8203.ecommerce.app.inventory.InsufficientStockException;
-
 import java.time.Instant;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +29,9 @@ class StockItemTest {
     void reservingMoreThanAvailableIsRejected() {
         StockItem item = new StockItem(1L, 2, NOW);
 
-        assertThatThrownBy(() -> item.reserve(3, NOW)).isInstanceOf(InsufficientStockException.class).hasMessageContaining("chỉ còn 2");
+        assertThatThrownBy(() -> item.reserve(3, NOW))
+                .isInstanceOf(InsufficientStockException.class)
+                .hasMessageContaining("chỉ còn 2");
         assertThat(item.available()).isEqualTo(2);
         assertThat(item.reserved()).isZero();
     }

@@ -12,5 +12,4 @@ import org.springframework.test.context.TestPropertySource;
 @IntegrationTest
 @TestPropertySource(properties = "inventory.locking=optimistic")
 @DisplayName("Giữ hàng bằng optimistic locking khi đặt hàng đồng thời")
-class OptimisticOrderStockConcurrencyTest extends OrderStockConcurrencyTest {
-}
+class OptimisticOrderStockConcurrencyTest extends OrderStockConcurrencyTest {}

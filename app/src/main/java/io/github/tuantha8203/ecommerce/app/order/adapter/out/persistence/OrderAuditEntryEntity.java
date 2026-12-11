@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 
 @Entity
@@ -26,8 +25,7 @@ public class OrderAuditEntryEntity {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
-    protected OrderAuditEntryEntity() {
-    }
+    protected OrderAuditEntryEntity() {}
 
     OrderAuditEntryEntity(String customerEmail, String event) {
         this.customerEmail = customerEmail;

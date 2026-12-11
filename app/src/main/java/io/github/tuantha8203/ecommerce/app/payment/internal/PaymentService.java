@@ -3,9 +3,7 @@ package io.github.tuantha8203.ecommerce.app.payment.internal;
 import io.github.tuantha8203.ecommerce.app.payment.PaymentReceipt;
 import io.github.tuantha8203.ecommerce.app.payment.PaymentRequest;
 import io.github.tuantha8203.ecommerce.app.payment.Payments;
-
 import java.time.Clock;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,8 +31,16 @@ class PaymentService implements Payments {
     @Transactional
     public PaymentReceipt pay(PaymentRequest request) {
         PaymentMethod method = registry.get(request.method());
-        ChargeResult result = method.charge(new ChargeRequest(request.orderId(), request.amount(), request.currency(), request.token()));
-        PaymentEntity saved = payments.save(new PaymentEntity(request.orderId(), method.code(), request.amount(), request.currency(), result.status(), result.providerRef(), clock.instant()));
+        ChargeResult result = method.charge(
+                new ChargeRequest(request.orderId(), request.amount(), request.currency(), request.token()));
+        PaymentEntity saved = payments.save(new PaymentEntity(
+                request.orderId(),
+                method.code(),
+                request.amount(),
+                request.currency(),
+                result.status(),
+                result.providerRef(),
+                clock.instant()));
         log.info("Thanh toán đơn {} bằng {}: {}", request.orderId(), method.code(), result.status()); // không log token
         return new PaymentReceipt(saved.id(), method.code(), result.status(), result.providerRef(), result.message());
     }

@@ -2,7 +2,6 @@ package io.github.tuantha8203.ecommerce.app.catalog;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
-
 import java.util.regex.Pattern;
 
 public class SkuValidator implements ConstraintValidator<Sku, String> {
@@ -17,6 +16,8 @@ public class SkuValidator implements ConstraintValidator<Sku, String> {
         if (value == null || value.isBlank()) {
             return true;
         }
-        return value.length() >= MIN_LENGTH && value.length() <= MAX_LENGTH && SKU_FORMAT.matcher(value).matches();
+        return value.length() >= MIN_LENGTH
+                && value.length() <= MAX_LENGTH
+                && SKU_FORMAT.matcher(value).matches();
     }
 }

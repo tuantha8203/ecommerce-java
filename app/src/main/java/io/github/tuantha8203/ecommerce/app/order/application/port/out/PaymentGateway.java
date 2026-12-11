@@ -12,6 +12,5 @@ public interface PaymentGateway {
      */
     PaymentOutcome pay(Long orderId, Money amount, String method, String paymentToken);
 
-    record PaymentOutcome(Long paymentId, String method, String status, boolean accepted, String message) {
-    }
+    record PaymentOutcome(Long paymentId, String method, String status, boolean accepted, String message) {}
 }

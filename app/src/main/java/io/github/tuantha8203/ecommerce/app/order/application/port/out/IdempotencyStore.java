@@ -16,6 +16,5 @@ public interface IdempotencyStore {
      */
     void save(String customerEmail, String idempotencyKey, String requestHash, Long orderId);
 
-    record StoredRequest(String requestHash, Long orderId) {
-    }
+    record StoredRequest(String requestHash, Long orderId) {}
 }

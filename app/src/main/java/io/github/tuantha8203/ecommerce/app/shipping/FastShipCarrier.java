@@ -2,7 +2,6 @@ package io.github.tuantha8203.ecommerce.app.shipping;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-
 import org.springframework.stereotype.Component;
 
 /**

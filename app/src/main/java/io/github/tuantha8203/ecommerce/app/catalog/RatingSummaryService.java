@@ -4,9 +4,7 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-
 import java.util.List;
-
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Service;
@@ -18,7 +16,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class RatingSummaryService {
 
-    private static final List<Document> REBUILD_PIPELINE = List.of(Document.parse("""
+    private static final List<Document> REBUILD_PIPELINE =
+            List.of(Document.parse("""
             { $group: { _id: "$productId", count: { $sum: 1 }, sum: { $sum: "$rating" } } }"""), Document.parse("""
             { $project: { rating: { count: "$count", sum: "$sum",
                                     average: { $round: [ { $divide: [ "$sum", "$count" ] }, 2 ] } } } }"""), Document.parse("""

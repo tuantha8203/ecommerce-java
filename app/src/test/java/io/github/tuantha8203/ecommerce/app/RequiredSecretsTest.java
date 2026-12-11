@@ -11,17 +11,26 @@ class RequiredSecretsTest {
 
     @Test
     void allPresent_passes() {
-        var env = new MockEnvironment().withProperty("POSTGRES_PASSWORD", "x").withProperty("MONGO_PASSWORD", "x").withProperty("REDIS_PASSWORD", "x");
+        var env = new MockEnvironment()
+                .withProperty("POSTGRES_PASSWORD", "x")
+                .withProperty("MONGO_PASSWORD", "x")
+                .withProperty("REDIS_PASSWORD", "x");
 
         assertThatCode(() -> RequiredSecrets.check(env)).doesNotThrowAnyException();
     }
 
     @Test
     void missingOrBlank_listedByName_valueNeverPrinted() {
-        var env = new MockEnvironment().withProperty("POSTGRES_PASSWORD", "do-not-print-me").withProperty("MONGO_PASSWORD", "   ");                 // chỉ có khoảng trắng = thiếu
+        var env = new MockEnvironment()
+                .withProperty("POSTGRES_PASSWORD", "do-not-print-me")
+                .withProperty("MONGO_PASSWORD", "   "); // chỉ có khoảng trắng = thiếu
 
-        assertThatThrownBy(() -> RequiredSecrets.check(env)).isInstanceOf(IllegalStateException.class).hasMessageContaining("MONGO_PASSWORD").hasMessageContaining("REDIS_PASSWORD").hasMessageNotContaining("POSTGRES_PASSWORD")           // biến có giá trị không bị liệt kê
-                .hasMessageNotContaining("do-not-print-me");            // giá trị không bao giờ bị in
+        assertThatThrownBy(() -> RequiredSecrets.check(env))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MONGO_PASSWORD")
+                .hasMessageContaining("REDIS_PASSWORD")
+                .hasMessageNotContaining("POSTGRES_PASSWORD") // biến có giá trị không bị liệt kê
+                .hasMessageNotContaining("do-not-print-me"); // giá trị không bao giờ bị in
     }
 
     @Test

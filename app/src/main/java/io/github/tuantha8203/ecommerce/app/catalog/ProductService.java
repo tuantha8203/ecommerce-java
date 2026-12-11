@@ -1,10 +1,8 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.*;
-
 import java.time.Clock;
 import java.util.List;
-
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,7 +21,15 @@ public class ProductService {
     private final Clock clock;
     private final ProductCache cache;
 
-    public ProductService(ProductDocumentRepository products, CategoryDocumentRepository categories, ProductSearchRepository searchRepository, ProductFacetsRepository facetsRepository, ProductTextSearchRepository textSearchRepository, MongoSequenceGenerator sequences, Clock clock, ProductCache cache) {
+    public ProductService(
+            ProductDocumentRepository products,
+            CategoryDocumentRepository categories,
+            ProductSearchRepository searchRepository,
+            ProductFacetsRepository facetsRepository,
+            ProductTextSearchRepository textSearchRepository,
+            MongoSequenceGenerator sequences,
+            Clock clock,
+            ProductCache cache) {
         this.products = products;
         this.categories = categories;
         this.searchRepository = searchRepository;
@@ -60,7 +66,8 @@ public class ProductService {
      */
     public ProductSearchResult search(ProductSearchQuery query) {
         String normalized = SearchText.normalize(query.q());
-        return new ProductSearchResult(normalized, textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
+        return new ProductSearchResult(
+                normalized, textSearchRepository.search(normalized, query.categoryId(), query.sizeOrDefault()));
     }
 
     /**
@@ -87,7 +94,17 @@ public class ProductService {
      * Không cần xoá cache: id mới chưa từng được cache.
      */
     public ProductDocument create(ProductRequest request) {
-        return products.insert(new ProductDocument(sequences.next("products"), request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), clock.instant(), request.brand(), null));
+        return products.insert(new ProductDocument(
+                sequences.next("products"),
+                request.sku(),
+                request.name(),
+                request.description(),
+                request.price(),
+                categoryRef(request.categoryId()),
+                request.attributesOrEmpty(),
+                clock.instant(),
+                request.brand(),
+                null));
     }
 
     /**
@@ -97,7 +114,19 @@ public class ProductService {
      */
     public ProductDocument update(Long id, ProductRequest request) {
         ProductDocument current = getById(id);
-        ProductDocument saved = products.save(new ProductDocument(id, request.sku(), request.name(), request.description(), request.price(), categoryRef(request.categoryId()), request.attributesOrEmpty(), current.createdAt(), request.brand(), current.rating(), null, current.images()));
+        ProductDocument saved = products.save(new ProductDocument(
+                id,
+                request.sku(),
+                request.name(),
+                request.description(),
+                request.price(),
+                categoryRef(request.categoryId()),
+                request.attributesOrEmpty(),
+                current.createdAt(),
+                request.brand(),
+                current.rating(),
+                null,
+                current.images()));
         cache.evict(id);
         return saved;
     }
@@ -108,6 +137,9 @@ public class ProductService {
     }
 
     private CategoryRef categoryRef(Long categoryId) {
-        return categories.findById(categoryId).map(CategoryRef::of).orElseThrow(() -> new CategoryNotFoundException(categoryId));
+        return categories
+                .findById(categoryId)
+                .map(CategoryRef::of)
+                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
     }
 }

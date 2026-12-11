@@ -15,7 +15,6 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,7 +26,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -85,15 +83,28 @@ class CartApiTest {
     @Test
     @DisplayName("thêm 2 sản phẩm: giỏ là Redis HASH, tổng tiền và phí ship đúng, TTL 30 ngày")
     void addAndView() throws Exception {
-        add(shirt, 2).andExpect(status().isOk()).andExpect(jsonPath("$.subtotal").value(400000)).andExpect(jsonPath("$.shippingFee").value(30000)).andExpect(jsonPath("$.total").value(430000));
+        add(shirt, 2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotal").value(400000))
+                .andExpect(jsonPath("$.shippingFee").value(30000))
+                .andExpect(jsonPath("$.total").value(430000));
 
         add(jeans, 1).andExpect(status().isOk());
 
-        view().andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.totalQuantity").value(3)).andExpect(jsonPath("$.subtotal").value(550000)).andExpect(jsonPath("$.shippingFee").value(0)).andExpect(jsonPath("$.total").value(550000));
+        view().andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.totalQuantity").value(3))
+                .andExpect(jsonPath("$.subtotal").value(550000))
+                .andExpect(jsonPath("$.shippingFee").value(0))
+                .andExpect(jsonPath("$.total").value(550000));
 
         assertThat(redis.type(key())).isEqualTo(DataType.HASH);
-        assertThat(redis.opsForHash().entries(key())).containsEntry(shirt.toString(), "2").containsEntry(jeans.toString(), "1");
-        assertThat(redis.getExpire(key())).isBetween(Duration.ofDays(30).minusMinutes(1).toSeconds(), Duration.ofDays(30).toSeconds());
+        assertThat(redis.opsForHash().entries(key()))
+                .containsEntry(shirt.toString(), "2")
+                .containsEntry(jeans.toString(), "1");
+        assertThat(redis.getExpire(key()))
+                .isBetween(
+                        Duration.ofDays(30).minusMinutes(1).toSeconds(),
+                        Duration.ofDays(30).toSeconds());
     }
 
     @Test
@@ -108,9 +119,16 @@ class CartApiTest {
     void setQuantityThenRemove() throws Exception {
         add(shirt, 2);
 
-        mockMvc.perform(put("/api/v1/cart/items/{id}", shirt).header(HEADER, customer).contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":7}")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].quantity").value(7));
+        mockMvc.perform(put("/api/v1/cart/items/{id}", shirt)
+                        .header(HEADER, customer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":7}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(7));
 
-        remove(shirt).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        remove(shirt)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
         assertThat(redis.hasKey(key())).isFalse();
         remove(shirt).andExpect(status().isNotFound());
     }
@@ -137,7 +155,9 @@ class CartApiTest {
     @DisplayName("thiếu hoặc sai X-Cart-Id: 400")
     void customerIdIsRequired() throws Exception {
         mockMvc.perform(get("/api/v1/cart")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/cart").header(HEADER, "a*b")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Mã giỏ hàng không hợp lệ"));
+        mockMvc.perform(get("/api/v1/cart").header(HEADER, "a*b"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Mã giỏ hàng không hợp lệ"));
     }
 
     @Test
@@ -148,7 +168,9 @@ class CartApiTest {
 
         Thread.sleep(500);
 
-        view().andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.expiresInSeconds").isEmpty());
+        view().andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.expiresInSeconds").isEmpty());
         assertThat(redis.hasKey(key())).isFalse();
     }
 
@@ -189,11 +211,23 @@ class CartApiTest {
     }
 
     private Long insertProduct(String sku, String price, CategoryDocument category) {
-        return products.insert(new ProductDocument(sequences.next("products"), sku, "SP " + sku, null, new BigDecimal(price), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        return products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        sku,
+                        "SP " + sku,
+                        null,
+                        new BigDecimal(price),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     private ResultActions add(Long productId, int quantity) throws Exception {
-        return mockMvc.perform(post("/api/v1/cart/items").header(HEADER, customer).contentType(MediaType.APPLICATION_JSON).content("{\"productId\":%d,\"quantity\":%d}".formatted(productId, quantity)));
+        return mockMvc.perform(post("/api/v1/cart/items")
+                .header(HEADER, customer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":%d,\"quantity\":%d}".formatted(productId, quantity)));
     }
 
     private ResultActions remove(Long productId) throws Exception {

@@ -8,9 +8,7 @@ import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import io.github.tuantha8203.ecommerce.app.order.domain.ProductSnapshot;
 import io.github.tuantha8203.ecommerce.app.order.domain.PromotionNotApplicableException;
-
 import java.util.List;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

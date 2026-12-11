@@ -6,11 +6,9 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
-
 import java.math.BigDecimal;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -60,7 +58,17 @@ class ProductRequestValidationTest {
     }
 
     @ParameterizedTest(name = "SKU \"{0}\" không hợp lệ")
-    @ValueSource(strings = {"ao-thun-001", "AO THUN", "AB", "AO--THUN", "-AO", "AO-", "AO_THUN", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456"})
+    @ValueSource(
+            strings = {
+                "ao-thun-001",
+                "AO THUN",
+                "AB",
+                "AO--THUN",
+                "-AO",
+                "AO-",
+                "AO_THUN",
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456"
+            })
     void rejectsInvalidSku(String sku) {
         ProductRequest request = new ProductRequest(sku, "Ao thun", null, new BigDecimal("150000"), CATEGORY_ID);
 
@@ -91,6 +99,8 @@ class ProductRequestValidationTest {
     }
 
     private static Set<String> invalidFields(ProductRequest request) {
-        return validator.validate(request).stream().map(violation -> violation.getPropertyPath().toString()).collect(Collectors.toSet());
+        return validator.validate(request).stream()
+                .map(violation -> violation.getPropertyPath().toString())
+                .collect(Collectors.toSet());
     }
 }

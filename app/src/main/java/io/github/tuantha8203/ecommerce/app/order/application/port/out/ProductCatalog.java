@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.application.port.out;
 
 import io.github.tuantha8203.ecommerce.app.order.domain.ProductSnapshot;
-
 import java.util.Optional;
 
 /**

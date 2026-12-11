@@ -15,12 +15,10 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.micrometer.core.instrument.MeterRegistry;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -65,7 +63,16 @@ class ProductCacheTest {
         sku = "CACHE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
         categoryId = category.id();
-        productId = products.insert(new ProductDocument(sequences.next("products"), sku, "Ao cache", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        sku,
+                        "Ao cache",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
@@ -93,9 +100,12 @@ class ProductCacheTest {
     void updatedPriceIsVisibleImmediately() throws Exception {
         getProduct().andExpect(jsonPath("$.price").value(100000)); // nạp bản giá cũ vào cache
 
-        mockMvc.perform(put("/api/v1/products/{id}", productId).contentType(MediaType.APPLICATION_JSON).content("""
+        mockMvc.perform(put("/api/v1/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
                 {"sku":"%s","name":"Ao cache","price":120000,"categoryId":%d}
-                """.formatted(sku, categoryId))).andExpect(status().isOk());
+                """.formatted(sku, categoryId)))
+                .andExpect(status().isOk());
 
         getProduct().andExpect(jsonPath("$.price").value(120000));
     }

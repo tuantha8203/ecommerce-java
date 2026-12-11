@@ -10,11 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import io.github.tuantha8203.ecommerce.app.TestJwts;
 import jakarta.servlet.Filter;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
-
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,15 +49,39 @@ class SecurityRulesTest {
     }
 
     static Stream<Endpoint> adminEndpoints() {
-        return Stream.of(new Endpoint("GET", "/api/v1/admin/inventory/999999"), new Endpoint("POST", "/api/v1/admin/catalog/search-fields/rebuild"), new Endpoint("POST", "/api/v1/products"), new Endpoint("PUT", "/api/v1/products/999999"), new Endpoint("DELETE", "/api/v1/products/999999"), new Endpoint("POST", "/api/v1/products/999999/images/upload-url"), new Endpoint("POST", "/api/v1/orders/999999/pay"), new Endpoint("POST", "/api/v1/orders/999999/ship"), new Endpoint("POST", "/api/v1/orders/999999/deliver"), new Endpoint("GET", "/actuator/metrics"));
+        return Stream.of(
+                new Endpoint("GET", "/api/v1/admin/inventory/999999"),
+                new Endpoint("POST", "/api/v1/admin/catalog/search-fields/rebuild"),
+                new Endpoint("POST", "/api/v1/products"),
+                new Endpoint("PUT", "/api/v1/products/999999"),
+                new Endpoint("DELETE", "/api/v1/products/999999"),
+                new Endpoint("POST", "/api/v1/products/999999/images/upload-url"),
+                new Endpoint("POST", "/api/v1/orders/999999/pay"),
+                new Endpoint("POST", "/api/v1/orders/999999/ship"),
+                new Endpoint("POST", "/api/v1/orders/999999/deliver"),
+                new Endpoint("GET", "/actuator/metrics"));
     }
 
     static Stream<Endpoint> customerEndpoints() {
-        return Stream.of(new Endpoint("GET", "/api/v1/orders"), new Endpoint("GET", "/api/v1/orders/999999"), new Endpoint("POST", "/api/v1/orders"), new Endpoint("POST", "/api/v1/orders/999999/cancel"), new Endpoint("POST", "/api/v1/orders/999999/payments"));
+        return Stream.of(
+                new Endpoint("GET", "/api/v1/orders"),
+                new Endpoint("GET", "/api/v1/orders/999999"),
+                new Endpoint("POST", "/api/v1/orders"),
+                new Endpoint("POST", "/api/v1/orders/999999/cancel"),
+                new Endpoint("POST", "/api/v1/orders/999999/payments"));
     }
 
     static Stream<Endpoint> publicEndpoints() {
-        return Stream.of(new Endpoint("GET", "/api/v1/products"), new Endpoint("GET", "/api/v1/products/999999"), new Endpoint("GET", "/api/v1/products/search?q=ao"), new Endpoint("GET", "/api/v1/payment-methods"), new Endpoint("GET", "/api/v1/shipping/quotes?weightGrams=1000"), new Endpoint("GET", "/api/v1/cart"), new Endpoint("GET", "/actuator/health"), new Endpoint("GET", "/v3/api-docs"), new Endpoint("GET", "/swagger-ui/index.html"));
+        return Stream.of(
+                new Endpoint("GET", "/api/v1/products"),
+                new Endpoint("GET", "/api/v1/products/999999"),
+                new Endpoint("GET", "/api/v1/products/search?q=ao"),
+                new Endpoint("GET", "/api/v1/payment-methods"),
+                new Endpoint("GET", "/api/v1/shipping/quotes?weightGrams=1000"),
+                new Endpoint("GET", "/api/v1/cart"),
+                new Endpoint("GET", "/actuator/health"),
+                new Endpoint("GET", "/v3/api-docs"),
+                new Endpoint("GET", "/swagger-ui/index.html"));
     }
 
     static final Endpoint ADMIN_ENDPOINT = new Endpoint("GET", "/api/v1/admin/inventory/999999");
@@ -74,7 +96,9 @@ class SecurityRulesTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build(); // KHÔNG có user mặc định
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build(); // KHÔNG có user mặc định
     }
 
     // ---------------------------------------------------------------- bảng phân quyền (giữ nguyên từ P35)
@@ -82,13 +106,19 @@ class SecurityRulesTest {
     @ParameterizedTest(name = "ẩn danh → 401: {0}")
     @MethodSource("adminEndpoints")
     void anonymousCannotUseAdminApi(Endpoint endpoint) throws Exception {
-        call(endpoint, null).andExpect(status().isUnauthorized()).andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, Matchers.startsWith("Bearer"))).andExpect(content().contentType("application/problem+json")).andExpect(jsonPath("$.status").value(401));
+        call(endpoint, null)
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, Matchers.startsWith("Bearer")))
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @ParameterizedTest(name = "customer → 403: {0}")
     @MethodSource("adminEndpoints")
     void customerCannotUseAdminApi(Endpoint endpoint) throws Exception {
-        call(endpoint, TestJwts.customer()).andExpect(status().isForbidden()).andExpect(jsonPath("$.title").value("Không có quyền"));
+        call(endpoint, TestJwts.customer())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Không có quyền"));
     }
 
     @ParameterizedTest(name = "admin → qua cửa: {0}")
@@ -128,15 +158,22 @@ class SecurityRulesTest {
     @Test
     @DisplayName("token hết hạn 2 phút: 401 invalid_token")
     void expiredTokenIsRejected() throws Exception {
-        String expired = TestJwts.token("admin", "ADMIN").expiresAt(Instant.now().minusSeconds(120)).build();
+        String expired = TestJwts.token("admin", "ADMIN")
+                .expiresAt(Instant.now().minusSeconds(120))
+                .build();
 
-        call(ADMIN_ENDPOINT, expired).andExpect(status().isUnauthorized()).andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, Matchers.containsString("invalid_token"))).andExpect(jsonPath("$.title").value("Token không hợp lệ"));
+        call(ADMIN_ENDPOINT, expired)
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, Matchers.containsString("invalid_token")))
+                .andExpect(jsonPath("$.title").value("Token không hợp lệ"));
     }
 
     @Test
     @DisplayName("token hết hạn 30 giây: VẪN được nhận (cho phép lệch giờ 60 giây)")
     void slightlyExpiredTokenIsStillAcceptedWithinClockSkew() throws Exception {
-        String justExpired = TestJwts.token("admin", "ADMIN").expiresAt(Instant.now().minusSeconds(30)).build();
+        String justExpired = TestJwts.token("admin", "ADMIN")
+                .expiresAt(Instant.now().minusSeconds(30))
+                .build();
 
         call(ADMIN_ENDPOINT, justExpired).andExpect(notBlocked());
     }
@@ -144,27 +181,47 @@ class SecurityRulesTest {
     @Test
     @DisplayName("token ký bằng khoá lạ (giả mạo): 401")
     void tokenSignedByUnknownKeyIsRejected() throws Exception {
-        call(ADMIN_ENDPOINT, TestJwts.token("admin", "ADMIN").signedWithForeignKey().build()).andExpect(status().isUnauthorized());
+        call(
+                        ADMIN_ENDPOINT,
+                        TestJwts.token("admin", "ADMIN").signedWithForeignKey().build())
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("token cấp cho API khác (aud sai): 401")
     void tokenForAnotherAudienceIsRejected() throws Exception {
-        call(ADMIN_ENDPOINT, TestJwts.token("admin", "ADMIN").audience("another-api").build()).andExpect(status().isUnauthorized());
+        call(
+                        ADMIN_ENDPOINT,
+                        TestJwts.token("admin", "ADMIN").audience("another-api").build())
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("token của issuer khác (realm/Keycloak khác): 401")
     void tokenFromAnotherIssuerIsRejected() throws Exception {
-        call(ADMIN_ENDPOINT, TestJwts.token("admin", "ADMIN").issuer("http://evil/realms/ecommerce").build()).andExpect(status().isUnauthorized());
+        call(
+                        ADMIN_ENDPOINT,
+                        TestJwts.token("admin", "ADMIN")
+                                .issuer("http://evil/realms/ecommerce")
+                                .build())
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     @DisplayName("filter chain: nạp context → xác thực Bearer → dịch lỗi → phân quyền, đúng thứ tự")
     void filterChainOrder() {
-        List<String> filters = filterChainProxy.getFilterChains().getLast().getFilters().stream().map(Filter::getClass).map(Class::getSimpleName).toList();
+        List<String> filters = filterChainProxy.getFilterChains().getLast().getFilters().stream()
+                .map(Filter::getClass)
+                .map(Class::getSimpleName)
+                .toList();
 
-        assertThat(filters).containsSubsequence("SecurityContextHolderFilter", "BearerTokenAuthenticationFilter", "AnonymousAuthenticationFilter", "ExceptionTranslationFilter", "AuthorizationFilter");
+        assertThat(filters)
+                .containsSubsequence(
+                        "SecurityContextHolderFilter",
+                        "BearerTokenAuthenticationFilter",
+                        "AnonymousAuthenticationFilter",
+                        "ExceptionTranslationFilter",
+                        "AuthorizationFilter");
         assertThat(filters).doesNotContain("BasicAuthenticationFilter");
         assertThat(filters.getLast()).isEqualTo("AuthorizationFilter");
     }
@@ -172,13 +229,17 @@ class SecurityRulesTest {
     // ---------------------------------------------------------------- tiện ích
 
     private static ResultMatcher notBlocked() {
-        return result -> assertThat(result.getResponse().getStatus()).as("không được là 401/403").isNotIn(401, 403);
+        return result -> assertThat(result.getResponse().getStatus())
+                .as("không được là 401/403")
+                .isNotIn(401, 403);
     }
 
     private ResultActions call(Endpoint endpoint, String bearerToken) throws Exception {
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), endpoint.path());
+        MockHttpServletRequestBuilder request =
+                MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), endpoint.path());
         if (endpoint.method().equals("POST") || endpoint.method().equals("PUT")) {
-            request.contentType(MediaType.APPLICATION_JSON).content("{}"); // body rỗng: qua cửa rồi thì 400, không đụng dữ liệu
+            request.contentType(MediaType.APPLICATION_JSON)
+                    .content("{}"); // body rỗng: qua cửa rồi thì 400, không đụng dữ liệu
         }
         if (bearerToken != null) {
             request.header(HttpHeaders.AUTHORIZATION, "Bearer " + bearerToken);

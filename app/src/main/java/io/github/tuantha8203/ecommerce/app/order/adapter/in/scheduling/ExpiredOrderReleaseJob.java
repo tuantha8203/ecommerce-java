@@ -34,10 +34,20 @@ class ExpiredOrderReleaseJob {
     }
 
     @Scheduled(cron = "${orders.expiry.cron:0 * * * * *}")
-    @SchedulerLock(name = LOCK_NAME, lockAtLeastFor = "${orders.expiry.lock-at-least-for:PT30S}", lockAtMostFor = "${orders.expiry.lock-at-most-for:PT5M}")
+    @SchedulerLock(
+            name = LOCK_NAME,
+            lockAtLeastFor = "${orders.expiry.lock-at-least-for:PT30S}",
+            lockAtMostFor = "${orders.expiry.lock-at-most-for:PT5M}")
     public void run() {
-        LockAssert.assertLocked(); // quên @SchedulerLock hay proxy không bọc được → ném lỗi ngay, không lặng lẽ chạy không khoá
+        LockAssert.assertLocked(); // quên @SchedulerLock hay proxy không bọc được → ném lỗi ngay, không lặng lẽ chạy
+        // không khoá
         ReleaseResult result = useCase.releaseExpired();
-        log.info("[{}] Nhả hàng giữ quá hạn: tìm thấy {}, đã huỷ {}, bỏ qua {}, lỗi {}", instance, result.found(), result.cancelled(), result.skipped(), result.failed());
+        log.info(
+                "[{}] Nhả hàng giữ quá hạn: tìm thấy {}, đã huỷ {}, bỏ qua {}, lỗi {}",
+                instance,
+                result.found(),
+                result.cancelled(),
+                result.skipped(),
+                result.failed());
     }
 }

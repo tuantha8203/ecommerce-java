@@ -4,7 +4,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -26,6 +25,7 @@ class CartRepository {
      * Kết quả của script khi vượt giới hạn.
      */
     static final long OVER_ITEM_LIMIT = -1;
+
     static final long OVER_LINE_LIMIT = -2;
 
     private static final String KEY_PREFIX = "cart:";
@@ -74,7 +74,8 @@ class CartRepository {
      */
     Map<Long, Integer> findAll(String customerId) {
         Map<Long, Integer> items = new TreeMap<>();
-        hash.entries(key(customerId)).forEach((productId, quantity) -> items.put(Long.valueOf(productId), Integer.valueOf(quantity)));
+        hash.entries(key(customerId))
+                .forEach((productId, quantity) -> items.put(Long.valueOf(productId), Integer.valueOf(quantity)));
         return items;
     }
 
@@ -82,14 +83,27 @@ class CartRepository {
      * @return số lượng mới, hoặc OVER_ITEM_LIMIT / OVER_LINE_LIMIT
      */
     long add(String customerId, Long productId, int quantity) {
-        return redis.execute(ADD, List.of(key(customerId)), productId.toString(), String.valueOf(quantity), String.valueOf(MAX_QUANTITY_PER_ITEM), String.valueOf(MAX_LINES), String.valueOf(ttl.toSeconds()));
+        return redis.execute(
+                ADD,
+                List.of(key(customerId)),
+                productId.toString(),
+                String.valueOf(quantity),
+                String.valueOf(MAX_QUANTITY_PER_ITEM),
+                String.valueOf(MAX_LINES),
+                String.valueOf(ttl.toSeconds()));
     }
 
     /**
      * @return số lượng mới, hoặc OVER_LINE_LIMIT
      */
     long set(String customerId, Long productId, int quantity) {
-        return redis.execute(SET, List.of(key(customerId)), productId.toString(), String.valueOf(quantity), String.valueOf(MAX_LINES), String.valueOf(ttl.toSeconds()));
+        return redis.execute(
+                SET,
+                List.of(key(customerId)),
+                productId.toString(),
+                String.valueOf(quantity),
+                String.valueOf(MAX_LINES),
+                String.valueOf(ttl.toSeconds()));
     }
 
     /**

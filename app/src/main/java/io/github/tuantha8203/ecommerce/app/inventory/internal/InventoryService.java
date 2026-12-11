@@ -2,10 +2,8 @@ package io.github.tuantha8203.ecommerce.app.inventory.internal;
 
 import io.github.tuantha8203.ecommerce.app.catalog.ProductLookup;
 import io.github.tuantha8203.ecommerce.app.inventory.Inventory;
-
 import java.time.Clock;
 import java.util.Optional;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +20,11 @@ class InventoryService implements Inventory {
     private final Clock clock;
     private final LockingMode lockingMode;
 
-    InventoryService(StockItemRepository stockItems, ProductLookup products, Clock clock, @Value("${inventory.locking:pessimistic}") LockingMode lockingMode) {
+    InventoryService(
+            StockItemRepository stockItems,
+            ProductLookup products,
+            Clock clock,
+            @Value("${inventory.locking:pessimistic}") LockingMode lockingMode) {
         this.stockItems = stockItems;
         this.products = products;
         this.clock = clock;
@@ -64,7 +66,10 @@ class InventoryService implements Inventory {
 
     @Transactional(readOnly = true)
     StockLevel level(Long productId) {
-        return stockItems.findById(productId).map(StockLevel::from).orElseThrow(() -> new StockItemNotFoundException(productId));
+        return stockItems
+                .findById(productId)
+                .map(StockLevel::from)
+                .orElseThrow(() -> new StockItemNotFoundException(productId));
     }
 
     /**
@@ -75,10 +80,13 @@ class InventoryService implements Inventory {
         if (products.findById(productId).isEmpty()) {
             throw new UnknownProductException(productId);
         }
-        StockItem item = stockItems.findById(productId).map(existing -> {
-            existing.setAvailable(available, clock.instant());
-            return existing;
-        }).orElseGet(() -> new StockItem(productId, available, clock.instant()));
+        StockItem item = stockItems
+                .findById(productId)
+                .map(existing -> {
+                    existing.setAvailable(available, clock.instant());
+                    return existing;
+                })
+                .orElseGet(() -> new StockItem(productId, available, clock.instant()));
         return StockLevel.from(stockItems.saveAndFlush(item));
     }
 }

@@ -2,7 +2,6 @@ package io.github.tuantha8203.ecommerce.app.security;
 
 import java.time.Duration;
 import java.util.List;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +37,8 @@ class SecurityConfig {
     /**
      * Swagger UI là trang HTML có script/style của chính nó: chỉ cho phép tải từ cùng origin.
      */
-    static final String SWAGGER_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'";
+    static final String SWAGGER_CSP =
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'";
 
     /**
      * Chuỗi cho Swagger UI và OpenAPI: công khai, CSP nới hơn API. @Order(1): xét TRƯỚC chuỗi API;
@@ -47,7 +47,12 @@ class SecurityConfig {
     @Bean
     @Order(1)
     SecurityFilterChain swaggerSecurity(HttpSecurity http) throws Exception {
-        http.securityMatcher("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(SWAGGER_CSP)).referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))).sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).csrf(AbstractHttpConfigurer::disable);
+        http.securityMatcher("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(SWAGGER_CSP))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable);
         return http.build();
     }
 
@@ -59,22 +64,60 @@ class SecurityConfig {
     SecurityFilterChain apiSecurity(HttpSecurity http, ProblemResponses problems) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                         // 1. Hạ tầng
-                        .requestMatchers("/error").permitAll() // trang lỗi của Spring Boot: khoá lại thì lỗi 404/500 cũng thành 401
-                        .requestMatchers("/actuator/health/**").permitAll().requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers("/error")
+                        .permitAll() // trang lỗi của Spring Boot: khoá lại thì lỗi 404/500 cũng thành 401
+                        .requestMatchers("/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers("/actuator/**")
+                        .hasRole("ADMIN")
                         // 2. Quản trị
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN").requestMatchers(HttpMethod.POST, "/api/v1/products/**").hasRole("ADMIN") // gồm cả ảnh (P34)
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN").requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN").requestMatchers(HttpMethod.POST, "/api/v1/orders/*/pay", "/api/v1/orders/*/ship", "/api/v1/orders/*/deliver").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/products/**")
+                        .hasRole("ADMIN") // gồm cả ảnh (P34)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/products/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/orders/*/pay",
+                                "/api/v1/orders/*/ship",
+                                "/api/v1/orders/*/deliver")
+                        .hasRole("ADMIN")
                         // 3. Cần đăng nhập (P37: chỉ đơn của chính mình)
-                        .requestMatchers("/api/v1/orders/**").authenticated()
+                        .requestMatchers("/api/v1/orders/**")
+                        .authenticated()
                         // 4. Công khai
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/payment-methods", "/api/v1/shipping/quotes").permitAll().requestMatchers("/api/v1/cart/**").permitAll() // giỏ dùng được cả khi chưa đăng nhập; chủ giỏ do CartController quyết định
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/products/**",
+                                "/api/v1/payment-methods",
+                                "/api/v1/shipping/quotes")
+                        .permitAll()
+                        .requestMatchers("/api/v1/cart/**")
+                        .permitAll() // giỏ dùng được cả khi chưa đăng nhập; chủ giỏ do CartController quyết định
                         // 5. Mặc định: endpoint mới quên khai báo → chỉ ADMIN, không vô tình mở cho cả thế giới
-                        .anyRequest().hasRole("ADMIN")).oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakJwtConverter())).authenticationEntryPoint(problems::unauthorized)).exceptionHandling(errors -> errors.authenticationEntryPoint(problems::unauthorized).accessDeniedHandler(problems::forbidden))
-                // CorsFilter đứng TRƯỚC xác thực: preflight (OPTIONS, không có token) được trả lời ngay, origin lạ bị từ chối 403
-                .cors(Customizer.withDefaults()).headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(API_CSP)).referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)).permissionsPolicyHeader(permissions -> permissions.policy("camera=(), microphone=(), geolocation=(), payment=()")).crossOriginResourcePolicy(corp -> corp.policy(CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy.SAME_ORIGIN)))
+                        .anyRequest()
+                        .hasRole("ADMIN"))
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakJwtConverter()))
+                                .authenticationEntryPoint(problems::unauthorized))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(problems::unauthorized)
+                        .accessDeniedHandler(problems::forbidden))
+                // CorsFilter đứng TRƯỚC xác thực: preflight (OPTIONS, không có token) được trả lời ngay, origin lạ bị
+                // từ chối 403
+                .cors(Customizer.withDefaults())
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(API_CSP))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        .permissionsPolicyHeader(permissions ->
+                                permissions.policy("camera=(), microphone=(), geolocation=(), payment=()"))
+                        .crossOriginResourcePolicy(corp -> corp.policy(
+                                CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy.SAME_ORIGIN)))
                 // Không session: mỗi request mang token của nó
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // CSRF lợi dụng việc trình duyệt TỰ gửi cookie/Basic. Bearer token không bao giờ được gửi tự động → tắt an toàn
+                // CSRF lợi dụng việc trình duyệt TỰ gửi cookie/Basic. Bearer token không bao giờ được gửi tự động → tắt
+                // an toàn
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
     }

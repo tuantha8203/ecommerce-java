@@ -16,14 +16,12 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Currency;
 import java.util.List;
-
 import org.hibernate.annotations.BatchSize;
 
 /**
@@ -83,8 +81,7 @@ public class OrderEntity {
     @BatchSize(size = 50)
     private List<OrderItemEntity> items = new ArrayList<>();
 
-    protected OrderEntity() {
-    }
+    protected OrderEntity() {}
 
     private OrderEntity(Order order) {
         this.customerEmail = order.customerEmail();
@@ -105,7 +102,13 @@ public class OrderEntity {
 
     Order toDomain() {
         Currency orderCurrency = Currency.getInstance(currency);
-        return Order.restore(id, customerEmail, items.stream().map(item -> item.toDomain(orderCurrency)).toList(), status, Money.of(discountAmount, orderCurrency), promoCode);
+        return Order.restore(
+                id,
+                customerEmail,
+                items.stream().map(item -> item.toDomain(orderCurrency)).toList(),
+                status,
+                Money.of(discountAmount, orderCurrency),
+                promoCode);
     }
 
     /**

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,7 +33,10 @@ class TransactionIsolationTest {
 
     @BeforeEach
     void createOrder() {
-        orderId = jdbc.sql("insert into orders (customer_email, total_amount) values (:email, 100000) returning id").param("email", "iso-" + UUID.randomUUID() + "@example.com").query(Long.class).single();
+        orderId = jdbc.sql("insert into orders (customer_email, total_amount) values (:email, 100000) returning id")
+                .param("email", "iso-" + UUID.randomUUID() + "@example.com")
+                .query(Long.class)
+                .single();
     }
 
     @AfterEach
@@ -45,7 +47,8 @@ class TransactionIsolationTest {
     @Test
     @DisplayName("READ_COMMITTED: lần đọc thứ 2 thấy thay đổi B vừa commit (non-repeatable read)")
     void readCommittedSeesCommittedChanges() {
-        List<BigDecimal> totals = readTwiceWhileAnotherTransactionUpdates(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        List<BigDecimal> totals =
+                readTwiceWhileAnotherTransactionUpdates(TransactionDefinition.ISOLATION_READ_COMMITTED);
 
         assertThat(totals.get(0)).isEqualByComparingTo("100000");
         assertThat(totals.get(1)).isEqualByComparingTo("120000");
@@ -54,7 +57,8 @@ class TransactionIsolationTest {
     @Test
     @DisplayName("REPEATABLE_READ: cả 2 lần đọc cùng một snapshot, không thấy thay đổi của B")
     void repeatableReadKeepsSnapshot() {
-        List<BigDecimal> totals = readTwiceWhileAnotherTransactionUpdates(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        List<BigDecimal> totals =
+                readTwiceWhileAnotherTransactionUpdates(TransactionDefinition.ISOLATION_REPEATABLE_READ);
 
         assertThat(totals.get(0)).isEqualByComparingTo("100000");
         assertThat(totals.get(1)).isEqualByComparingTo("100000");
@@ -69,13 +73,18 @@ class TransactionIsolationTest {
 
         return transactionA.execute(status -> {
             BigDecimal first = readTotal();
-            transactionB.executeWithoutResult(s -> jdbc.sql("update orders set total_amount = 120000 where id = :id").param("id", orderId).update());
+            transactionB.executeWithoutResult(s -> jdbc.sql("update orders set total_amount = 120000 where id = :id")
+                    .param("id", orderId)
+                    .update());
             BigDecimal second = readTotal();
             return List.of(first, second);
         });
     }
 
     private BigDecimal readTotal() {
-        return jdbc.sql("select total_amount from orders where id = :id").param("id", orderId).query(BigDecimal.class).single();
+        return jdbc.sql("select total_amount from orders where id = :id")
+                .param("id", orderId)
+                .query(BigDecimal.class)
+                .single();
     }
 }

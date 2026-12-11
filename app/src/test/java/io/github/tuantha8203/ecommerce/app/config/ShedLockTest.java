@@ -3,12 +3,10 @@ package io.github.tuantha8203.ecommerce.app.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
@@ -35,9 +33,14 @@ class ShedLockTest {
     void onlyOneHolderAtATime() {
         String name = "p33-test-" + UUID.randomUUID();
 
-        SimpleLock first = lockProvider.lock(config(name, Duration.ofMinutes(1))).orElseThrow();
+        SimpleLock first =
+                lockProvider.lock(config(name, Duration.ofMinutes(1))).orElseThrow();
         assertThat(lockProvider.lock(config(name, Duration.ofMinutes(1)))).isEmpty();
-        assertThat(jdbc.sql("select locked_by from shedlock where name = :name").param("name", name).query(String.class).single()).isNotBlank(); // tên máy của người đang giữ
+        assertThat(jdbc.sql("select locked_by from shedlock where name = :name")
+                        .param("name", name)
+                        .query(String.class)
+                        .single())
+                .isNotBlank(); // tên máy của người đang giữ
 
         first.unlock();
         Optional<SimpleLock> again = lockProvider.lock(config(name, Duration.ofMinutes(1)));
@@ -50,7 +53,8 @@ class ShedLockTest {
     void lockExpiresAfterLockAtMostFor() throws InterruptedException {
         String name = "p33-test-" + UUID.randomUUID();
 
-        assertThat(lockProvider.lock(config(name, Duration.ofMillis(500)))).isPresent(); // cố ý KHÔNG unlock: giả lập instance chết
+        assertThat(lockProvider.lock(config(name, Duration.ofMillis(500))))
+                .isPresent(); // cố ý KHÔNG unlock: giả lập instance chết
         assertThat(lockProvider.lock(config(name, Duration.ofMillis(500)))).isEmpty();
 
         Thread.sleep(1_000);

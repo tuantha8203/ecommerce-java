@@ -6,5 +6,5 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Xác nhận ảnh đã upload xong")
 public record ConfirmImageRequest(
-        @Schema(description = "key nhận được ở bước xin URL") @NotBlank @Size(max = 300) String key) {
-}
+        @Schema(description = "key nhận được ở bước xin URL") @NotBlank @Size(max = 300)
+        String key) {}

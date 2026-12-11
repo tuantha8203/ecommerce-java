@@ -8,7 +8,7 @@ public class EcommerceApplication {
 
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(EcommerceApplication.class);
-        app.addInitializers(new RequiredSecrets());   // P39: thiếu mật khẩu → dừng trước khi tạo bean
+        app.addInitializers(new RequiredSecrets()); // P39: thiếu mật khẩu → dừng trước khi tạo bean
         app.run(args);
     }
 }

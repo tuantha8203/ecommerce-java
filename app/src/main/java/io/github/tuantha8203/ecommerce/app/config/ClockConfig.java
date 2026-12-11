@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.config;
 
 import java.time.Clock;
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

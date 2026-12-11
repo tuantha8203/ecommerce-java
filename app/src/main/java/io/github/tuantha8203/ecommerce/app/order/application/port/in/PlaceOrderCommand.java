@@ -16,6 +16,5 @@ public record PlaceOrderCommand(String customerEmail, List<Line> lines, String i
         this(customerEmail, lines, idempotencyKey, null);
     }
 
-    public record Line(Long productId, int quantity) {
-    }
+    public record Line(Long productId, int quantity) {}
 }

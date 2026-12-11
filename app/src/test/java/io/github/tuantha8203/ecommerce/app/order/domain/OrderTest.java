@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Currency;
 import java.util.List;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -58,7 +57,9 @@ class OrderTest {
     void totalAboveLimitIsRejectedOnPlace() {
         List<OrderLine> lines = List.of(OrderLine.of(PHONE, 56)); // 504 triệu
 
-        assertThatThrownBy(() -> Order.place(EMAIL, lines)).isInstanceOf(OrderRuleViolationException.class).hasMessageContaining("500000000 VND");
+        assertThatThrownBy(() -> Order.place(EMAIL, lines))
+                .isInstanceOf(OrderRuleViolationException.class)
+                .hasMessageContaining("500000000 VND");
     }
 
     @Test
@@ -74,7 +75,8 @@ class OrderTest {
     void mixedCurrenciesAreRejected() {
         OrderLine usdLine = new OrderLine(9L, "USD-1", Money.of(BigDecimal.TEN, Currency.getInstance("USD")), 1);
 
-        assertThatThrownBy(() -> Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1), usdLine))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1), usdLine)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -87,7 +89,8 @@ class OrderTest {
 
         assertThat(order.lines()).hasSize(1);
         assertThat(order.total()).isEqualTo(Money.vnd(150_000));
-        assertThatThrownBy(() -> order.lines().add(OrderLine.of(JEANS, 1))).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> order.lines().add(OrderLine.of(JEANS, 1)))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
@@ -108,7 +111,9 @@ class OrderTest {
     void shippedOrderCannotBeCancelled() {
         Order shipped = Order.restore(7L, EMAIL, List.of(OrderLine.of(SHIRT, 1)), OrderStatus.SHIPPED);
 
-        assertThatThrownBy(shipped::cancel).isInstanceOf(IllegalOrderStatusTransitionException.class).hasMessage("Đơn #7 đang ở trạng thái SHIPPED, không thể chuyển sang CANCELLED");
+        assertThatThrownBy(shipped::cancel)
+                .isInstanceOf(IllegalOrderStatusTransitionException.class)
+                .hasMessage("Đơn #7 đang ở trạng thái SHIPPED, không thể chuyển sang CANCELLED");
     }
 
     @Test
@@ -122,7 +127,7 @@ class OrderTest {
     @Test
     @DisplayName("áp khuyến mãi: total = subtotal − discount, ghi nhớ mã")
     void promotionReducesTotal() {
-        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2)))      // 300.000
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2))) // 300.000
                 .applyPromotion("SALE10", Money.vnd(30_000));
 
         assertThat(order.subtotal()).isEqualTo(Money.vnd(300_000));
@@ -137,14 +142,16 @@ class OrderTest {
     void onlyOnePromotionPerOrder() {
         Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 2))).applyPromotion("SALE10", Money.vnd(30_000));
 
-        assertThatThrownBy(() -> order.applyPromotion("GIAM50K", Money.vnd(50_000))).isInstanceOf(OrderRuleViolationException.class);
+        assertThatThrownBy(() -> order.applyPromotion("GIAM50K", Money.vnd(50_000)))
+                .isInstanceOf(OrderRuleViolationException.class);
     }
 
     @Test
     @DisplayName("giảm giá vượt quá tạm tính bị từ chối")
     void discountCannotExceedSubtotal() {
-        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1)));    // 150.000
+        Order order = Order.place(EMAIL, List.of(OrderLine.of(SHIRT, 1))); // 150.000
 
-        assertThatThrownBy(() -> order.applyPromotion("X", Money.vnd(200_000))).isInstanceOf(OrderRuleViolationException.class);
+        assertThatThrownBy(() -> order.applyPromotion("X", Money.vnd(200_000)))
+                .isInstanceOf(OrderRuleViolationException.class);
     }
 }

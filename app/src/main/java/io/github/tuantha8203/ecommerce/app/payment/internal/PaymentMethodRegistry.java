@@ -1,14 +1,12 @@
 package io.github.tuantha8203.ecommerce.app.payment.internal;
 
 import io.github.tuantha8203.ecommerce.app.payment.UnsupportedPaymentMethodException;
-
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,7 +23,11 @@ class PaymentMethodRegistry {
         for (PaymentMethod method : methods) {
             PaymentMethod previous = map.put(normalize(method.code()), method);
             if (previous != null) {
-                throw new IllegalStateException("Hai phương thức thanh toán trùng mã %s: %s và %s".formatted(method.code(), previous.getClass().getSimpleName(), method.getClass().getSimpleName()));
+                throw new IllegalStateException("Hai phương thức thanh toán trùng mã %s: %s và %s"
+                        .formatted(
+                                method.code(),
+                                previous.getClass().getSimpleName(),
+                                method.getClass().getSimpleName()));
             }
         }
         this.byCode = Collections.unmodifiableMap(map);

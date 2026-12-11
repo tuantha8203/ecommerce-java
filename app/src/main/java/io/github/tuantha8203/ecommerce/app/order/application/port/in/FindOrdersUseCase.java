@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.application.port.in;
 
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
-
 import java.util.List;
 
 public interface FindOrdersUseCase {

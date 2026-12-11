@@ -2,7 +2,6 @@ package io.github.tuantha8203.ecommerce.app.payment.internal;
 
 import java.util.UUID;
 import java.util.regex.Pattern;
-
 import org.springframework.stereotype.Component;
 
 /**

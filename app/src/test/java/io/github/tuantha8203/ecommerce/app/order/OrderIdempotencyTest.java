@@ -14,7 +14,6 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,7 +26,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,16 +71,35 @@ class OrderIdempotencyTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "idem-" + suffix + "@example.com";
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "IDEM-" + suffix.toUpperCase(), "Hang idem", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
-        jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)").param("id", productId).update();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "IDEM-" + suffix.toUpperCase(),
+                        "Hang idem",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
+        jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)")
+                .param("id", productId)
+                .update();
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("delete from order_items where product_id = :id").param("id", productId).update();
-        jdbc.sql("delete from orders where customer_email = :email").param("email", email).update(); // cascade khoá
-        jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from stock_items where product_id = :id").param("id", productId).update();
+        jdbc.sql("delete from order_items where product_id = :id")
+                .param("id", productId)
+                .update();
+        jdbc.sql("delete from orders where customer_email = :email")
+                .param("email", email)
+                .update(); // cascade khoá
+        jdbc.sql("delete from order_audit_log where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from stock_items where product_id = :id")
+                .param("id", productId)
+                .update();
         products.deleteById(productId);
     }
 
@@ -91,11 +108,17 @@ class OrderIdempotencyTest {
     void fiveRetriesCreateExactlyOneOrder() throws Exception {
         String key = UUID.randomUUID().toString();
 
-        MvcResult first = order(key, 2).andExpect(status().isCreated()).andExpect(header().doesNotExist(REPLAYED)).andReturn();
+        MvcResult first = order(key, 2)
+                .andExpect(status().isCreated())
+                .andExpect(header().doesNotExist(REPLAYED))
+                .andReturn();
         Integer orderId = JsonPath.read(first.getResponse().getContentAsString(), "$.id");
 
         for (int i = 0; i < 4; i++) {
-            order(key, 2).andExpect(status().isCreated()).andExpect(header().string(REPLAYED, "true")).andExpect(jsonPath("$.id").value(orderId));
+            order(key, 2)
+                    .andExpect(status().isCreated())
+                    .andExpect(header().string(REPLAYED, "true"))
+                    .andExpect(jsonPath("$.id").value(orderId));
         }
 
         assertThat(countOrders()).isEqualTo(1);
@@ -136,7 +159,9 @@ class OrderIdempotencyTest {
         String key = UUID.randomUUID().toString();
         order(key, 2).andExpect(status().isCreated());
 
-        order(key, 3).andExpect(status().is(422)).andExpect(jsonPath("$.title").value("Idempotency-Key đã dùng cho request khác"));
+        order(key, 3)
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.title").value("Idempotency-Key đã dùng cho request khác"));
 
         assertThat(countOrders()).isEqualTo(1);
     }
@@ -154,7 +179,9 @@ class OrderIdempotencyTest {
     @Test
     @DisplayName("khoá sai định dạng: 400")
     void invalidKeyIsRejected() throws Exception {
-        order("khong hop le!", 1).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Idempotency-Key không hợp lệ"));
+        order("khong hop le!", 1)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Idempotency-Key không hợp lệ"));
 
         assertThat(countOrders()).isZero();
     }
@@ -163,17 +190,24 @@ class OrderIdempotencyTest {
     @DisplayName("request lỗi không 'đốt' khoá: hết hàng → 409; nhập thêm hàng rồi gửi lại cùng khoá → tạo đơn")
     void failedRequestDoesNotBurnKey() throws Exception {
         String key = UUID.randomUUID().toString();
-        jdbc.sql("update stock_items set available = 1 where product_id = :id").param("id", productId).update();
+        jdbc.sql("update stock_items set available = 1 where product_id = :id")
+                .param("id", productId)
+                .update();
 
         order(key, 2).andExpect(status().isConflict());
 
-        jdbc.sql("update stock_items set available = 5 where product_id = :id").param("id", productId).update();
+        jdbc.sql("update stock_items set available = 5 where product_id = :id")
+                .param("id", productId)
+                .update();
         order(key, 2).andExpect(status().isCreated()).andExpect(header().doesNotExist(REPLAYED));
         assertThat(countOrders()).isEqualTo(1);
     }
 
     private ResultActions order(String key, int quantity) throws Exception {
-        MockHttpServletRequestBuilder request = post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]}".formatted(email, productId, quantity));
+        MockHttpServletRequestBuilder request = post("/api/v1/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]}"
+                        .formatted(email, productId, quantity));
         if (key != null) {
             request.header(KEY, key);
         }
@@ -181,10 +215,16 @@ class OrderIdempotencyTest {
     }
 
     private long countOrders() {
-        return jdbc.sql("select count(*) from orders where customer_email = :email").param("email", email).query(Long.class).single();
+        return jdbc.sql("select count(*) from orders where customer_email = :email")
+                .param("email", email)
+                .query(Long.class)
+                .single();
     }
 
     private int available() {
-        return jdbc.sql("select available from stock_items where product_id = :id").param("id", productId).query(Integer.class).single();
+        return jdbc.sql("select available from stock_items where product_id = :id")
+                .param("id", productId)
+                .query(Integer.class)
+                .single();
     }
 }

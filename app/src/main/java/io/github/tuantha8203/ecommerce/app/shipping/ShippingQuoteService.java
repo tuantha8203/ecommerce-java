@@ -1,14 +1,12 @@
 package io.github.tuantha8203.ecommerce.app.shipping;
 
 import jakarta.annotation.PreDestroy;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +29,8 @@ class ShippingQuoteService {
     /**
      * Một virtual thread mới cho MỖI tác vụ (không cần pool: virtual thread rẻ). Đặt tên để thấy trong log.
      */
-    private final ExecutorService executor = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("shipping-", 0).factory());
+    private final ExecutorService executor = Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("shipping-", 0).factory());
 
     ShippingQuoteService(List<Carrier> carriers, @Value("${shipping.quote-timeout:500ms}") Duration timeout) {
         this.carriers = carriers;
@@ -47,7 +46,8 @@ class ShippingQuoteService {
 
     QuoteResult sequential(ShipmentRequest request) {
         long start = System.nanoTime();
-        List<QuoteOutcome> outcomes = carriers.stream().map(carrier -> callSafely(carrier, request)).toList();
+        List<QuoteOutcome> outcomes =
+                carriers.stream().map(carrier -> callSafely(carrier, request)).toList();
         return QuoteResult.of(QuoteMode.SEQUENTIAL, outcomes, millisSince(start));
     }
 
@@ -57,8 +57,15 @@ class ShippingQuoteService {
      */
     QuoteResult parallel(ShipmentRequest request) {
         long start = System.nanoTime();
-        List<CompletableFuture<QuoteOutcome>> futures = carriers.stream().map(carrier -> CompletableFuture.supplyAsync(() -> callSafely(carrier, request), executor).completeOnTimeout(QuoteOutcome.timeout(carrier.code(), timeout.toMillis()), timeout.toMillis(), TimeUnit.MILLISECONDS)).toList();
-        List<QuoteOutcome> outcomes = futures.stream().map(CompletableFuture::join).toList();
+        List<CompletableFuture<QuoteOutcome>> futures = carriers.stream()
+                .map(carrier -> CompletableFuture.supplyAsync(() -> callSafely(carrier, request), executor)
+                        .completeOnTimeout(
+                                QuoteOutcome.timeout(carrier.code(), timeout.toMillis()),
+                                timeout.toMillis(),
+                                TimeUnit.MILLISECONDS))
+                .toList();
+        List<QuoteOutcome> outcomes =
+                futures.stream().map(CompletableFuture::join).toList();
         return QuoteResult.of(QuoteMode.PARALLEL, outcomes, millisSince(start));
     }
 

@@ -16,7 +16,6 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -27,7 +26,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +45,8 @@ class ProductImageApiTest {
     /**
      * PNG 1×1 thật (70 byte).
      */
-    static final byte[] PNG = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    static final byte[] PNG = Base64.getDecoder()
+            .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     /**
      * Header client HTTP tự đặt, không cho đặt tay (Content-Length tính từ body, Host từ URL).
@@ -76,7 +75,16 @@ class ProductImageApiTest {
     void createProduct() {
         sku = "IMG-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), sku, "Ao co anh", null, new BigDecimal("150000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        sku,
+                        "Ao co anh",
+                        null,
+                        new BigDecimal("150000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
@@ -93,13 +101,26 @@ class ProductImageApiTest {
 
         assertThat(putToS3(upload, "image/png", PNG)).isEqualTo(200);
 
-        confirm(key).andExpect(status().isOk()).andExpect(jsonPath("$.images.length()").value(1)).andExpect(jsonPath("$.images[0].url").value(endsWith(key))).andExpect(jsonPath("$.images[0].contentType").value("image/png")).andExpect(jsonPath("$.images[0].sizeBytes").value(PNG.length));
+        confirm(key)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.images.length()").value(1))
+                .andExpect(jsonPath("$.images[0].url").value(endsWith(key)))
+                .andExpect(jsonPath("$.images[0].contentType").value("image/png"))
+                .andExpect(jsonPath("$.images[0].sizeBytes").value(PNG.length));
 
-        String url = JsonPath.read(mockMvc.perform(get("/api/v1/products/{id}", productId)).andReturn().getResponse().getContentAsString(), "$.images[0].url");
-        HttpResponse<byte[]> downloaded = http.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        String url = JsonPath.read(
+                mockMvc.perform(get("/api/v1/products/{id}", productId))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(),
+                "$.images[0].url");
+        HttpResponse<byte[]> downloaded = http.send(
+                HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
         assertThat(downloaded.body()).isEqualTo(PNG);
 
-        confirm(key).andExpect(status().isOk()).andExpect(jsonPath("$.images.length()").value(1)); // xác nhận lại: không trùng
+        confirm(key)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.images.length()").value(1)); // xác nhận lại: không trùng
     }
 
     @Test
@@ -139,23 +160,35 @@ class ProductImageApiTest {
         putToS3(upload, "image/png", PNG);
         confirm((String) upload.get("key")).andExpect(status().isOk());
 
-        mockMvc.perform(put("/api/v1/products/{id}", productId).contentType(MediaType.APPLICATION_JSON).content("""
-                {"sku":"%s","name":"Ao co anh (sua ten)","price":160000,"categoryId":%d}""".formatted(sku, category.id()))).andExpect(status().isOk()).andExpect(jsonPath("$.images.length()").value(1));
+        mockMvc.perform(put("/api/v1/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {"sku":"%s","name":"Ao co anh (sua ten)","price":160000,"categoryId":%d}""".formatted(sku, category.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.images.length()").value(1));
     }
 
     // ---------------------------------------------------------------- client
 
     private ResultActions uploadUrl(Long id, String contentType, long sizeBytes) throws Exception {
-        return mockMvc.perform(post("/api/v1/products/{id}/images/upload-url", id).contentType(MediaType.APPLICATION_JSON).content("{\"contentType\":\"%s\",\"sizeBytes\":%d}".formatted(contentType, sizeBytes)));
+        return mockMvc.perform(post("/api/v1/products/{id}/images/upload-url", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"contentType\":\"%s\",\"sizeBytes\":%d}".formatted(contentType, sizeBytes)));
     }
 
     private Map<String, Object> requestUploadUrl(String contentType, long sizeBytes) throws Exception {
-        String body = uploadUrl(productId, contentType, sizeBytes).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String body = uploadUrl(productId, contentType, sizeBytes)
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return JsonPath.read(body, "$");
     }
 
     private ResultActions confirm(String key) throws Exception {
-        return mockMvc.perform(post("/api/v1/products/{id}/images", productId).contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"%s\"}".formatted(key)));
+        return mockMvc.perform(post("/api/v1/products/{id}/images", productId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"%s\"}".formatted(key)));
     }
 
     /**
@@ -163,12 +196,15 @@ class ProductImageApiTest {
      */
     @SuppressWarnings("unchecked")
     private int putToS3(Map<String, Object> upload, String contentType, byte[] body) throws Exception {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create((String) upload.get("uploadUrl"))).PUT(HttpRequest.BodyPublishers.ofByteArray(body)).header("Content-Type", contentType);
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create((String) upload.get("uploadUrl")))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(body))
+                .header("Content-Type", contentType);
         ((Map<String, String>) upload.get("headers")).forEach((name, value) -> {
             if (!RESTRICTED.contains(name.toLowerCase()) && !name.equalsIgnoreCase("content-type")) {
                 request.header(name, value);
             }
         });
-        return http.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+        return http.send(request.build(), HttpResponse.BodyHandlers.discarding())
+                .statusCode();
     }
 }

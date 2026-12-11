@@ -4,7 +4,9 @@
  * - catalog: kiểm tra sản phẩm tồn tại khi admin khai báo tồn kho.
  * - shared: ResourceNotFoundException.
  */
-@ApplicationModule(displayName = "Inventory", allowedDependencies = {"catalog", "shared"})
+@ApplicationModule(
+        displayName = "Inventory",
+        allowedDependencies = {"catalog", "shared"})
 package io.github.tuantha8203.ecommerce.app.inventory;
 
 import org.springframework.modulith.ApplicationModule;

@@ -4,10 +4,8 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -32,7 +30,10 @@ class ProductSearchRepository {
      * skip vẫn phải đi qua (page * size) mục trong index rồi bỏ đi: cùng vấn đề với OFFSET (P15).
      */
     List<ProductDocument> findPage(ProductFilter filter, int page, int size) {
-        Query query = query(criteria(filter, null)).with(BY_ID).skip((long) page * size).limit(size);
+        Query query = query(criteria(filter, null))
+                .with(BY_ID)
+                .skip((long) page * size)
+                .limit(size);
         return mongo.find(query, ProductDocument.class);
     }
 

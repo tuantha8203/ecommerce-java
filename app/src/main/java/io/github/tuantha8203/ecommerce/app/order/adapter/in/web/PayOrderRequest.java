@@ -6,8 +6,14 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "Thanh toán đơn hàng")
 public record PayOrderRequest(
-        @Schema(description = "Mã phương thức, xem GET /api/v1/payment-methods", example = "FAKE_CARD") @NotBlank @Size(max = 32) String method,
-        @Schema(description = "Token do cổng thanh toán cấp (thẻ, ví). KHÔNG gửi số thẻ.", example = "tok_ok") @Size(max = 64) String token) {
+        @Schema(description = "Mã phương thức, xem GET /api/v1/payment-methods", example = "FAKE_CARD")
+        @NotBlank
+        @Size(max = 32)
+        String method,
+
+        @Schema(description = "Token do cổng thanh toán cấp (thẻ, ví). KHÔNG gửi số thẻ.", example = "tok_ok")
+        @Size(max = 64)
+        String token) {
 
     @Override
     public String toString() {

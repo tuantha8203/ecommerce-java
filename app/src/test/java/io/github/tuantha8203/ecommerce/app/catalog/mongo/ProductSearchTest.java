@@ -15,12 +15,10 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,7 +62,8 @@ class ProductSearchTest {
     @BeforeEach
     void createProducts() {
         suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        category = categories.save(new CategoryDocument(sequences.next("categories"), "sr-" + suffix.toLowerCase(), "Search test"));
+        category = categories.save(
+                new CategoryDocument(sequences.next("categories"), "sr-" + suffix.toLowerCase(), "Search test"));
         shirt = product(1, "Áo thun nam cổ tròn", "Cotton 100%");
         shorts = product(2, "Quần short nam", "Mặc cùng áo thun rất hợp");
         phone = product(3, "Điện thoại X1", "Màn hình 6.1 inch");
@@ -80,34 +79,64 @@ class ProductSearchTest {
     @Test
     @DisplayName("khớp ở tên (×10) xếp trên khớp ở mô tả (×2)")
     void nameMatchRanksAboveDescriptionMatch() throws Exception {
-        mockMvc.perform(get(SEARCH).param("q", "áo thun").param("categoryId", category.id().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.query").value("ao thun")).andExpect(jsonPath("$.items[*].product.id").value(contains(shirt, shorts)));
+        mockMvc.perform(get(SEARCH)
+                        .param("q", "áo thun")
+                        .param("categoryId", category.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.query").value("ao thun"))
+                .andExpect(jsonPath("$.items[*].product.id").value(contains(shirt, shorts)));
     }
 
     @Test
     @DisplayName("gõ không dấu \"dien\" vẫn tìm được \"Điện\" (đ → d)")
     void searchWithoutDiacriticsFindsDStroke() throws Exception {
-        mockMvc.perform(get(SEARCH).param("q", "dien").param("categoryId", category.id().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.items[*].product.id").value(containsInAnyOrder(phone, phoneCase)));
+        mockMvc.perform(get(SEARCH)
+                        .param("q", "dien")
+                        .param("categoryId", category.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].product.id").value(containsInAnyOrder(phone, phoneCase)));
     }
 
     @Test
     @DisplayName("chữ hoa có dấu cho cùng kết quả")
     void upperCaseWithDiacriticsGivesSameResults() throws Exception {
-        mockMvc.perform(get(SEARCH).param("q", "ĐIỆN THOẠI").param("categoryId", category.id().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.query").value("dien thoai")).andExpect(jsonPath("$.items[*].product.id").value(containsInAnyOrder(phone, phoneCase)));
+        mockMvc.perform(get(SEARCH)
+                        .param("q", "ĐIỆN THOẠI")
+                        .param("categoryId", category.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.query").value("dien thoai"))
+                .andExpect(jsonPath("$.items[*].product.id").value(containsInAnyOrder(phone, phoneCase)));
     }
 
     @Test
     @DisplayName("cụm từ trong ngoặc kép chỉ khớp khi các từ đứng liền nhau đúng thứ tự")
     void quotedPhraseMatchesExactSequence() throws Exception {
-        mockMvc.perform(get(SEARCH).param("q", "\"thun nam\"").param("categoryId", category.id().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.items[*].product.id").value(contains(shirt)));
+        mockMvc.perform(get(SEARCH)
+                        .param("q", "\"thun nam\"")
+                        .param("categoryId", category.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].product.id").value(contains(shirt)));
     }
 
     @Test
     @DisplayName("thiếu từ khoá → 400, lỗi ở trường q")
     void blankQueryIsRejected() throws Exception {
-        mockMvc.perform(get(SEARCH).param("q", " ")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("q"));
+        mockMvc.perform(get(SEARCH).param("q", " "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("q"));
     }
 
     private int product(int index, String name, String description) {
-        return products.insert(new ProductDocument(sequences.next("products"), "SR-" + suffix + "-" + index, name, description, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id().intValue();
+        return products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "SR-" + suffix + "-" + index,
+                        name,
+                        description,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id()
+                .intValue();
     }
 }

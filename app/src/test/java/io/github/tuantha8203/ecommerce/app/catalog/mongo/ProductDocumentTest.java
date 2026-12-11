@@ -7,13 +7,11 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.mongodb.client.result.UpdateResult;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.junit.jupiter.api.AfterEach;
@@ -66,14 +64,19 @@ class ProductDocumentTest {
         ProductDocument phone = product("-PHONE", "8990000", Map.of("ramGb", 8, "storageGb", 256, "has5g", true));
 
         // Đọc document thô (BSON) để thấy đúng thứ đang nằm trong MongoDB
-        Document raw = mongo.getCollection("products").find(new Document("_id", phone.id())).first();
+        Document raw = mongo.getCollection("products")
+                .find(new Document("_id", phone.id()))
+                .first();
         Document attributes = raw.get("attributes", Document.class);
 
         assertThat(raw.get("price")).isInstanceOf(Decimal128.class);
         assertThat(attributes.get("ramGb")).isEqualTo(8);
         assertThat(attributes.get("has5g")).isEqualTo(true);
         assertThat(raw.get("category", Document.class).getString("name")).isEqualTo("Áo");
-        assertThat(products.findById(phone.id())).get().extracting(ProductDocument::attributes).isEqualTo(phone.attributes());
+        assertThat(products.findById(phone.id()))
+                .get()
+                .extracting(ProductDocument::attributes)
+                .isEqualTo(phone.attributes());
     }
 
     @Test
@@ -83,7 +86,12 @@ class ProductDocumentTest {
         product("-WHITE", "150000", Map.of("size", "L", "color", "Trắng"));
         product("-PHONE", "8990000", Map.of("ramGb", 8));
 
-        List<ProductDocument> black = mongo.find(query(where("category.id").is(category.id()).and("attributes.color").is("Đen")), ProductDocument.class);
+        List<ProductDocument> black = mongo.find(
+                query(where("category.id")
+                        .is(category.id())
+                        .and("attributes.color")
+                        .is("Đen")),
+                ProductDocument.class);
 
         assertThat(black).extracting(ProductDocument::sku).containsExactly(prefix + "-BLACK");
     }
@@ -95,7 +103,13 @@ class ProductDocumentTest {
         product("-MID", "100000", Map.of());
         product("-EXPENSIVE", "2000000", Map.of());
 
-        List<ProductDocument> inRange = mongo.find(query(where("category.id").is(category.id()).and("price").gte(new BigDecimal("50000")).lte(new BigDecimal("1000000"))), ProductDocument.class);
+        List<ProductDocument> inRange = mongo.find(
+                query(where("category.id")
+                        .is(category.id())
+                        .and("price")
+                        .gte(new BigDecimal("50000"))
+                        .lte(new BigDecimal("1000000"))),
+                ProductDocument.class);
 
         assertThat(inRange).extracting(ProductDocument::sku).containsExactly(prefix + "-MID");
     }
@@ -104,7 +118,15 @@ class ProductDocumentTest {
     @DisplayName("SKU trùng bị unique index chặn → DuplicateKeyException")
     void duplicateSkuIsRejected() {
         product("-DUP", "150000", Map.of());
-        ProductDocument duplicate = new ProductDocument(sequences.next("products"), prefix + "-DUP", "Khác", null, new BigDecimal("1000"), CategoryRef.of(category), Map.of(), Instant.now());
+        ProductDocument duplicate = new ProductDocument(
+                sequences.next("products"),
+                prefix + "-DUP",
+                "Khác",
+                null,
+                new BigDecimal("1000"),
+                CategoryRef.of(category),
+                Map.of(),
+                Instant.now());
 
         assertThatThrownBy(() -> products.insert(duplicate)).isInstanceOf(DuplicateKeyException.class);
     }
@@ -127,13 +149,26 @@ class ProductDocumentTest {
         product("-B", "250000", Map.of());
 
         categories.save(new CategoryDocument(category.id(), category.slug(), "Áo thun"));
-        UpdateResult result = mongo.updateMulti(query(where("category.id").is(category.id())), new Update().set("category.name", "Áo thun"), ProductDocument.class);
+        UpdateResult result = mongo.updateMulti(
+                query(where("category.id").is(category.id())),
+                new Update().set("category.name", "Áo thun"),
+                ProductDocument.class);
 
         assertThat(result.getModifiedCount()).isEqualTo(2);
-        assertThat(mongo.find(query(where("category.id").is(category.id())), ProductDocument.class)).extracting(p -> p.category().name()).containsOnly("Áo thun");
+        assertThat(mongo.find(query(where("category.id").is(category.id())), ProductDocument.class))
+                .extracting(p -> p.category().name())
+                .containsOnly("Áo thun");
     }
 
     private ProductDocument product(String skuSuffix, String price, Map<String, Object> attributes) {
-        return products.insert(new ProductDocument(sequences.next("products"), prefix + skuSuffix, "San pham " + skuSuffix, null, new BigDecimal(price), CategoryRef.of(category), attributes, Instant.now()));
+        return products.insert(new ProductDocument(
+                sequences.next("products"),
+                prefix + skuSuffix,
+                "San pham " + skuSuffix,
+                null,
+                new BigDecimal(price),
+                CategoryRef.of(category),
+                attributes,
+                Instant.now()));
     }
 }

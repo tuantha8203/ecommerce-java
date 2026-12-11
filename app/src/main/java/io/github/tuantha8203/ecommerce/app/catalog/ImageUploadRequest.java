@@ -7,6 +7,10 @@ import jakarta.validation.constraints.Positive;
 
 @Schema(description = "Xin URL để upload một ảnh")
 public record ImageUploadRequest(
-        @Schema(example = "image/png", description = "image/jpeg, image/png hoặc image/webp") @NotBlank String contentType,
-        @Schema(example = "245760", description = "Kích thước file, byte. URL chỉ nhận đúng số byte này") @NotNull @Positive Long sizeBytes) {
-}
+        @Schema(example = "image/png", description = "image/jpeg, image/png hoặc image/webp") @NotBlank
+        String contentType,
+
+        @Schema(example = "245760", description = "Kích thước file, byte. URL chỉ nhận đúng số byte này")
+        @NotNull
+        @Positive
+        Long sizeBytes) {}
