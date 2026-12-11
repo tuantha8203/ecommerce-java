@@ -103,8 +103,8 @@ class ProductCacheTest {
         mockMvc.perform(put("/api/v1/products/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                {"sku":"%s","name":"Ao cache","price":120000,"categoryId":%d}
-                """.formatted(sku, categoryId)))
+                            {"sku":"%s","name":"Ao cache","price":120000,"categoryId":%d}
+                            """.formatted(sku, categoryId)))
                 .andExpect(status().isOk());
 
         getProduct().andExpect(jsonPath("$.price").value(120000));

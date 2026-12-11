@@ -34,30 +34,30 @@ class CartRepository {
      * KEYS[1]=giỏ; ARGV: productId, số cần cộng, tối đa mỗi sản phẩm, tối đa số dòng, TTL (giây).
      */
     private static final RedisScript<Long> ADD = RedisScript.of("""
-            local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
-            if current == 0 and redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[4]) then
-              return -2
-            end
-            local updated = current + tonumber(ARGV[2])
-            if updated > tonumber(ARGV[3]) then
-              return -1
-            end
-            redis.call('HSET', KEYS[1], ARGV[1], updated)
-            redis.call('EXPIRE', KEYS[1], ARGV[5])
-            return updated
-            """, Long.class);
+        local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
+        if current == 0 and redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[4]) then
+          return -2
+        end
+        local updated = current + tonumber(ARGV[2])
+        if updated > tonumber(ARGV[3]) then
+          return -1
+        end
+        redis.call('HSET', KEYS[1], ARGV[1], updated)
+        redis.call('EXPIRE', KEYS[1], ARGV[5])
+        return updated
+        """, Long.class);
 
     /**
      * KEYS[1]=giỏ; ARGV: productId, số lượng mới, tối đa số dòng, TTL (giây).
      */
     private static final RedisScript<Long> SET = RedisScript.of("""
-            if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 and redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[3]) then
-              return -2
-            end
-            redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
-            redis.call('EXPIRE', KEYS[1], ARGV[4])
-            return tonumber(ARGV[2])
-            """, Long.class);
+        if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 and redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[3]) then
+          return -2
+        end
+        redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+        redis.call('EXPIRE', KEYS[1], ARGV[4])
+        return tonumber(ARGV[2])
+        """, Long.class);
 
     private final StringRedisTemplate redis;
     private final HashOperations<String, String, String> hash;

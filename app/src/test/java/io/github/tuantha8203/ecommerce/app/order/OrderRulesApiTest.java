@@ -122,7 +122,7 @@ class OrderRulesApiTest {
 
     private String body(int quantity) {
         return """
-                {"customerEmail":"%s","items":[{"productId":%d,"quantity":%d}]}
-                """.formatted(email, productId, quantity);
+            {"customerEmail":"%s","items":[{"productId":%d,"quantity":%d}]}
+            """.formatted(email, productId, quantity);
     }
 }

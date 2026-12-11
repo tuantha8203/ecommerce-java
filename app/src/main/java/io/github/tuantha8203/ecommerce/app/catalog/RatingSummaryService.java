@@ -18,10 +18,13 @@ public class RatingSummaryService {
 
     private static final List<Document> REBUILD_PIPELINE =
             List.of(Document.parse("""
-            { $group: { _id: "$productId", count: { $sum: 1 }, sum: { $sum: "$rating" } } }"""), Document.parse("""
-            { $project: { rating: { count: "$count", sum: "$sum",
-                                    average: { $round: [ { $divide: [ "$sum", "$count" ] }, 2 ] } } } }"""), Document.parse("""
-            { $merge: { into: "products", on: "_id", whenMatched: "merge", whenNotMatched: "discard" } }"""));
+                { $group: { _id: "$productId", count: { $sum: 1 }, sum: { $sum: "$rating" } } }\
+                """), Document.parse("""
+                { $project: { rating: { count: "$count", sum: "$sum",
+                                        average: { $round: [ { $divide: [ "$sum", "$count" ] }, 2 ] } } } }\
+                """), Document.parse("""
+                                        { $merge: { into: "products", on: "_id", whenMatched: "merge", whenNotMatched: "discard" } }\
+                                        """));
 
     private final MongoTemplate mongo;
 

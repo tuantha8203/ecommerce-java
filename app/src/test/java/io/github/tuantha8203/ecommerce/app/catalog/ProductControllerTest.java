@@ -35,8 +35,8 @@ class ProductControllerTest {
 
     private static final String PRODUCTS = "/api/v1/products";
     private static final String INVALID_BODY = """
-            {"sku":"ao thun","name":"","price":-5}
-            """;
+        {"sku":"ao thun","name":"","price":-5}
+        """;
 
     @Autowired
     MockMvc mockMvc;
@@ -120,9 +120,9 @@ class ProductControllerTest {
     @DisplayName("POST có attributes → GET trả lại đúng attributes, giữ nguyên kiểu dữ liệu")
     void attributesRoundTrip() throws Exception {
         String body = """
-                {"sku":"%s","name":"Dien thoai","price":8990000,"categoryId":%d,
-                 "attributes":{"ramGb":8,"storageGb":256,"has5g":true,"colors":["Đen","Trắng"]}}
-                """.formatted(randomSku(), categoryId);
+            {"sku":"%s","name":"Dien thoai","price":8990000,"categoryId":%d,
+             "attributes":{"ramGb":8,"storageGb":256,"has5g":true,"colors":["Đen","Trắng"]}}
+            """.formatted(randomSku(), categoryId);
         String location = mockMvc.perform(
                         post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
@@ -169,8 +169,8 @@ class ProductControllerTest {
     @DisplayName("POST với categoryId không tồn tại → 404")
     void createWithMissingCategoryReturns404() throws Exception {
         String bodyWithMissingCategory = """
-                {"sku":"%s","name":"Ao thun nam","price":150000,"categoryId":999999}
-                """.formatted(randomSku());
+            {"sku":"%s","name":"Ao thun nam","price":150000,"categoryId":999999}
+            """.formatted(randomSku());
 
         mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(bodyWithMissingCategory))
                 .andExpect(status().isNotFound())
@@ -255,8 +255,8 @@ class ProductControllerTest {
 
     private String body(String sku, long price) {
         return """
-                {"sku":"%s","name":"Ao thun nam","description":"Cotton 100%%","price":%d,"categoryId":%d}
-                """.formatted(sku, price, categoryId);
+            {"sku":"%s","name":"Ao thun nam","description":"Cotton 100%%","price":%d,"categoryId":%d}
+            """.formatted(sku, price, categoryId);
     }
 
     private static String randomSku() {

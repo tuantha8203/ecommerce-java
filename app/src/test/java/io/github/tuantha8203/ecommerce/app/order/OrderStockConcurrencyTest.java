@@ -165,8 +165,8 @@ class OrderStockConcurrencyTest {
     private ResultActions order(String email, int quantity) throws Exception {
         return mockMvc.perform(
                 post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("""
-                {"customerEmail":"%s","items":[{"productId":%d,"quantity":%d}]}
-                """.formatted(
+                    {"customerEmail":"%s","items":[{"productId":%d,"quantity":%d}]}
+                    """.formatted(
                                 email, productId, quantity)));
     }
 }

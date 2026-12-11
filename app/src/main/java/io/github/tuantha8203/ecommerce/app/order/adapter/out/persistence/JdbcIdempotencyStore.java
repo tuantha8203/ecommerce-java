@@ -23,9 +23,9 @@ class JdbcIdempotencyStore implements IdempotencyStore {
     @Override
     public Optional<StoredRequest> find(String customerEmail, String idempotencyKey) {
         return jdbc.sql("""
-                select request_hash, order_id from order_idempotency_keys
-                 where customer_email = :email and idempotency_key = :key
-                """)
+            select request_hash, order_id from order_idempotency_keys
+             where customer_email = :email and idempotency_key = :key
+            """)
                 .param("email", customerEmail)
                 .param("key", idempotencyKey)
                 .query((rs, row) -> new StoredRequest(rs.getString("request_hash"), rs.getLong("order_id")))
@@ -36,9 +36,9 @@ class JdbcIdempotencyStore implements IdempotencyStore {
     public void save(String customerEmail, String idempotencyKey, String requestHash, Long orderId) {
         try {
             jdbc.sql("""
-                    insert into order_idempotency_keys (customer_email, idempotency_key, request_hash, order_id)
-                    values (:email, :key, :hash, :orderId)
-                    """)
+                insert into order_idempotency_keys (customer_email, idempotency_key, request_hash, order_id)
+                values (:email, :key, :hash, :orderId)
+                """)
                     .param("email", customerEmail)
                     .param("key", idempotencyKey)
                     .param("hash", requestHash)

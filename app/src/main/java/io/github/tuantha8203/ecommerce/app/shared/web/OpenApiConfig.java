@@ -21,13 +21,14 @@ public class OpenApiConfig {
                         .title("Ecommerce Java API")
                         .version("v1")
                         .description("""
-                API của hệ thống Ecommerce Java.
+                            API của hệ thống Ecommerce Java.
 
-                Mọi lỗi trả về theo chuẩn **Problem Details (RFC 9457)**, \
-                `Content-Type: application/problem+json`.
+                            Mọi lỗi trả về theo chuẩn **Problem Details (RFC 9457)**, \
+                            `Content-Type: application/problem+json`.
 
-                Đăng nhập: lấy access token từ Keycloak (realm `ecommerce`, client `ecommerce-cli`) rồi bấm **Authorize**. \
-                401 = thiếu/sai/hết hạn token, 403 = không đủ quyền.""")
+                            Đăng nhập: lấy access token từ Keycloak (realm `ecommerce`, client `ecommerce-cli`) rồi bấm **Authorize**. \
+                            401 = thiếu/sai/hết hạn token, 403 = không đủ quyền.\
+                            """)
                         .contact(
                                 new Contact().name("tuantha8203").url("https://github.com/tuantha8203/ecommerce-java")))
                 .components(new Components()

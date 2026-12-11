@@ -30,18 +30,19 @@ class ProductFacetsRepository {
     private static final String OPEN_ENDED_BUCKET = "5000000+";
 
     private static final AggregationOperation FACET_STAGE = context -> Document.parse("""
-            { $facet: {
-                total:       [ { $count: "value" } ],
-                categories:  [ { $group: { _id: "$category._id", name: { $first: "$category.name" }, count: { $sum: 1 } } },
-                               { $sort: { _id: 1 } } ],
-                brands:      [ { $sortByCount: { $ifNull: [ "$brand", "(không rõ)" ] } } ],
-                priceRanges: [ { $bucket: { groupBy: "$price",
-                                            boundaries: [ 0, 100000, 500000, 1000000, 5000000 ],
-                                            default: "5000000+",
-                                            output: { count: { $sum: 1 } } } } ],
-                rating:      [ { $match: { "rating.count": { $gt: 0 } } },
-                               { $group: { _id: null, reviewCount: { $sum: "$rating.count" }, ratingSum: { $sum: "$rating.sum" } } } ]
-            } }""");
+        { $facet: {
+            total:       [ { $count: "value" } ],
+            categories:  [ { $group: { _id: "$category._id", name: { $first: "$category.name" }, count: { $sum: 1 } } },
+                           { $sort: { _id: 1 } } ],
+            brands:      [ { $sortByCount: { $ifNull: [ "$brand", "(không rõ)" ] } } ],
+            priceRanges: [ { $bucket: { groupBy: "$price",
+                                        boundaries: [ 0, 100000, 500000, 1000000, 5000000 ],
+                                        default: "5000000+",
+                                        output: { count: { $sum: 1 } } } } ],
+            rating:      [ { $match: { "rating.count": { $gt: 0 } } },
+                           { $group: { _id: null, reviewCount: { $sum: "$rating.count" }, ratingSum: { $sum: "$rating.sum" } } } ]
+        } }\
+        """);
 
     private final MongoTemplate mongo;
 

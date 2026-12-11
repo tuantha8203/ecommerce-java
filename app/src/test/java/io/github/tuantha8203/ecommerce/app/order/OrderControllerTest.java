@@ -74,8 +74,8 @@ class OrderControllerTest {
     @DisplayName("POST hợp lệ → 201, Location, tổng tiền đúng")
     void createReturns201() throws Exception {
         String body = """
-                {"customerEmail":"khach@example.com","items":[{"productId":%d,"quantity":2}]}
-                """.formatted(productId);
+            {"customerEmail":"khach@example.com","items":[{"productId":%d,"quantity":2}]}
+            """.formatted(productId);
 
         mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,8 +100,8 @@ class OrderControllerTest {
     void listReturnsRecentOrders() throws Exception {
         String email = "list-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         String body = """
-                {"customerEmail":"%s","items":[{"productId":%d,"quantity":1}]}
-                """.formatted(email, productId);
+            {"customerEmail":"%s","items":[{"productId":%d,"quantity":1}]}
+            """.formatted(email, productId);
         for (int i = 0; i < 3; i++) {
             mockMvc.perform(post("/api/v1/orders")
                             .contentType(MediaType.APPLICATION_JSON)

@@ -163,7 +163,8 @@ class ProductImageApiTest {
         mockMvc.perform(put("/api/v1/products/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                {"sku":"%s","name":"Ao co anh (sua ten)","price":160000,"categoryId":%d}""".formatted(sku, category.id())))
+                            {"sku":"%s","name":"Ao co anh (sua ten)","price":160000,"categoryId":%d}\
+                            """.formatted(sku, category.id())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.images.length()").value(1));
     }

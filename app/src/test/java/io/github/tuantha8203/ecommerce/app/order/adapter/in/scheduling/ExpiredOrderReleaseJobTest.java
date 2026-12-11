@@ -84,7 +84,8 @@ class ExpiredOrderReleaseJobTest {
 
     @Test
     @DisplayName(
-            "2 lượt chạy song song KHÔNG có khoá: mỗi đơn chỉ huỷ một lần, hàng chỉ trả một lần, không đơn nào bị gắn lỗi oan")
+            "2 lượt chạy song song KHÔNG có khoá: mỗi đơn chỉ huỷ một lần, hàng chỉ trả một lần, không đơn nào bị gắn"
+                    + " lỗi oan")
     void concurrentRunsWithoutLockStillReleaseOnce() throws Exception {
         stock(0, 10);
         for (int i = 0; i < 5; i++) {
@@ -115,8 +116,8 @@ class ExpiredOrderReleaseJobTest {
     }
 
     @Test
-    @DisplayName(
-            "instance khác đang giữ khoá: job bỏ qua lượt; nhả khoá thì chạy; chạy xong còn giữ khoá thêm lockAtLeastFor")
+    @DisplayName("instance khác đang giữ khoá: job bỏ qua lượt; nhả khoá thì chạy; chạy xong còn giữ khoá thêm"
+            + " lockAtLeastFor")
     void jobRespectsTheLock() {
         stock(0, 2);
         Long expired = order("PENDING", 20);
@@ -176,15 +177,16 @@ class ExpiredOrderReleaseJobTest {
      */
     private Long order(String status, int ageMinutes, long product) {
         Long id = jdbc.sql("""
-                insert into orders (customer_email, total_amount, currency, status, created_at)
-                values ('p33-job@example.com', 200000, 'VND', :status, now() - make_interval(mins => :age))
-                returning id""")
+            insert into orders (customer_email, total_amount, currency, status, created_at)
+            values ('p33-job@example.com', 200000, 'VND', :status, now() - make_interval(mins => :age))
+            returning id\
+            """)
                 .param("status", status)
                 .param("age", ageMinutes)
                 .query(Long.class)
                 .single();
-        jdbc.sql(
-                        "insert into order_items (order_id, product_id, sku, unit_price, quantity) values (:order, :product, 'P33-SKU', 100000, 2)")
+        jdbc.sql("insert into order_items (order_id, product_id, sku, unit_price, quantity) values (:order,"
+                        + " :product, 'P33-SKU', 100000, 2)")
                 .param("order", id)
                 .param("product", product)
                 .update();
