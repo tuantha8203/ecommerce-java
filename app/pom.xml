@@ -36,6 +36,17 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- P35: filter chain, authentication, authorization -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <!-- @WithMockUser, httpBasic(), user()… cho MockMvc -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- P34: S3 client + presigner. Version lấy từ BOM ở trên -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
