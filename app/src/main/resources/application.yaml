@@ -47,15 +47,20 @@ spring:
           jwk-set-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce/protocol/openid-connect/certs
           # Chỉ nhận token có "aud" chứa ecommerce-api
           audiences: ecommerce-api
+  http:
+    serviceclient:
+      catalog:
+        # P40: trước đây là catalog.base-url. Đổi port bằng biến CATALOG_PORT như cũ
+        base-url: http://localhost:${CATALOG_PORT:8081}
+        # P41: kết nối TCP phải xong trong 1s
+        connect-timeout: 1s
+        # P41: response phải tới trong 2s (catalog đặt mục tiêu p95 < 200 ms, nên 2s là rất rộng)
+        read-timeout: 2s
 
 app:
   cors:
     # Origin (scheme + host + port) của frontend được gọi API từ trình duyệt. Nhiều origin: phân tách bằng dấu phẩy. KHÔNG dùng "*".
     allowed-origins: http://localhost:3000
-
-catalog:
-  # P40: sản phẩm nằm ở catalog-service (Strangler Fig). Monolith tra cứu qua HTTP, KHÔNG đọc database của catalog.
-  base-url: http://localhost:${CATALOG_PORT:8081}
 
 cart:
   # Gia hạn ở mỗi lần ghi (sliding): giỏ không ai đụng tới trong 30 ngày thì Redis tự xoá

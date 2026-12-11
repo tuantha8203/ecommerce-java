@@ -1,93 +1,159 @@
 package io.github.tuantha8203.ecommerce.app.catalog.internal;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.havingExactly;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.hamcrest.Matchers.startsWith;
-import static org.springframework.test.web.client.ExpectedCount.times;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.github.tomakehurst.wiremock.http.Fault;
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.github.tuantha8203.ecommerce.app.catalog.CatalogUnavailableException;
+import io.github.tuantha8203.ecommerce.app.catalog.CatalogUnavailableException.Reason;
+import io.github.tuantha8203.ecommerce.app.catalog.ProductLookup;
 import io.github.tuantha8203.ecommerce.app.catalog.ProductSummary;
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.LongStream;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.RestClient;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
+import org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientAutoConfiguration;
+import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientPropertiesAutoConfiguration;
+import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
+import org.springframework.boot.restclient.autoconfigure.service.HttpServiceClientAutoConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * Kiểm adapter HTTP mà không cần catalog-service chạy thật: MockRestServiceServer chặn request ngay trong RestClient.
- * (P41 dùng WireMock: một HTTP server thật, giả được cả độ trễ để thử timeout.)
+ * P41: HttpProductLookup gọi HTTP THẬT tới WireMock (đóng vai catalog-service), cấu hình giống production:
+ * HTTP interface + nhóm "catalog" + timeout lấy từ spring.http.serviceclient.catalog.*.
+ * ApplicationContextRunner chỉ dựng các bean cần thiết: không cần PostgreSQL, Redis hay Keycloak.
  */
-@DisplayName("HttpProductLookup: monolith gọi catalog-service (P40)")
 class HttpProductLookupTest {
 
-    private static final String SUMMARIES_URL = "http://catalog/api/v1/products/summaries";
+    private static final String PATH = "/api/v1/products/summaries";
 
-    private final RestClient.Builder builder = RestClient.builder().baseUrl("http://catalog");
-    private final MockRestServiceServer server =
-            MockRestServiceServer.bindTo(builder).build();
-    private final HttpProductLookup lookup = new HttpProductLookup(builder.build());
+    @RegisterExtension
+    static WireMockExtension catalog = WireMockExtension.newInstance()
+            .options(wireMockConfig().dynamicPort())
+            .build();
 
-    @Test
-    @DisplayName("Một request cho nhiều id (bỏ id trùng), kết quả gom theo id")
-    void findAllByIdSendsOneRequest() {
-        server.expect(requestTo(startsWith(SUMMARIES_URL)))
-                .andExpect(method(HttpMethod.GET))
-                .andExpect(queryParam("ids", "1", "2"))
-                .andRespond(withSuccess("""
-                        [{"id":1,"sku":"SKU-1","name":"Áo thun","price":199000},
-                         {"id":2,"sku":"SKU-2","name":"Quần jean","price":250000.50}]
-                        """, MediaType.APPLICATION_JSON));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(
+                    HttpClientAutoConfiguration.class,
+                    ImperativeHttpClientAutoConfiguration.class,
+                    HttpServiceClientPropertiesAutoConfiguration.class,
+                    RestClientAutoConfiguration.class,
+                    HttpServiceClientAutoConfiguration.class))
+            .withUserConfiguration(CatalogClientConfig.class, HttpProductLookup.class);
 
-        Map<Long, ProductSummary> found = lookup.findAllById(List.of(1L, 2L, 1L));
-
-        assertThat(found).containsOnlyKeys(1L, 2L);
-        assertThat(found.get(1L).name()).isEqualTo("Áo thun");
-        assertThat(found.get(2L).price()).isEqualByComparingTo("250000.50");
-        server.verify();
+    /** Timeout ngắn hơn production (2s) để test nhanh; cơ chế giống hệt. */
+    private ApplicationContextRunner runnerFor(String baseUrl) {
+        return runner.withPropertyValues(
+                "spring.http.serviceclient.catalog.base-url=" + baseUrl,
+                "spring.http.serviceclient.catalog.connect-timeout=500ms",
+                "spring.http.serviceclient.catalog.read-timeout=500ms");
     }
 
     @Test
-    @DisplayName("Danh sách rỗng: không gọi mạng")
-    void emptyIdsSendNoRequest() {
-        assertThat(lookup.findAllById(List.of())).isEmpty();
-        server.verify();
+    void returnsSummariesFoundByCatalog() {
+        catalog.stubFor(get(urlPathEqualTo(PATH)).willReturn(okJson("""
+                [{"id": 1, "sku": "SKU-1", "name": "Ao thun", "price": 199000.00}]
+                """)));
+
+        runnerFor(catalog.baseUrl()).run(context -> {
+            Map<Long, ProductSummary> found =
+                    context.getBean(ProductLookup.class).findAllById(List.of(1L, 2L));
+
+            assertThat(found).containsOnlyKeys(1L);
+            assertThat(found.get(1L).price()).isEqualByComparingTo("199000.00");
+        });
+        catalog.verify(getRequestedFor(urlPathEqualTo(PATH)).withQueryParam("ids", havingExactly("1", "2")));
     }
 
     @Test
-    @DisplayName("150 id → 2 request (tối đa 100 id mỗi request)")
-    void moreThanBatchSizeIsSplit() {
-        server.expect(times(2), requestTo(startsWith(SUMMARIES_URL)))
-                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+    void splitsIdsIntoBatchesOfOneHundred() {
+        catalog.stubFor(get(urlPathEqualTo(PATH)).willReturn(okJson("[]")));
+        List<Long> ids = LongStream.rangeClosed(1, 150).boxed().toList();
 
-        lookup.findAllById(LongStream.rangeClosed(1, 150).boxed().toList());
+        runnerFor(catalog.baseUrl())
+                .run(context -> context.getBean(ProductLookup.class).findAllById(ids));
 
-        server.verify();
+        catalog.verify(2, getRequestedFor(urlPathEqualTo(PATH)));
     }
 
     @Test
-    @DisplayName("Id không tồn tại → Optional rỗng (không phải lỗi)")
-    void findByIdMissingIsEmpty() {
-        server.expect(requestTo(startsWith(SUMMARIES_URL)))
-                .andExpect(queryParam("ids", "999"))
-                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+    void emptyIdsDoNotCallCatalog() {
+        runnerFor(catalog.baseUrl())
+                .run(context -> assertThat(context.getBean(ProductLookup.class).findAllById(List.of()))
+                        .isEmpty());
 
-        assertThat(lookup.findById(999L)).isEmpty();
+        catalog.verify(0, getRequestedFor(anyUrl()));
     }
 
     @Test
-    @DisplayName("catalog-service lỗi 5xx → ném lỗi, không nuốt (P41 sẽ biến thành lỗi rõ ràng)")
-    void serverErrorPropagates() {
-        server.expect(requestTo(startsWith(SUMMARIES_URL))).andRespond(withServerError());
+    void slowCatalogFailsWithTimeoutInsteadOfHanging() {
+        catalog.stubFor(get(urlPathEqualTo(PATH)).willReturn(okJson("[]").withFixedDelay(3_000)));
 
-        assertThatThrownBy(() -> lookup.findById(1L)).isInstanceOf(HttpServerErrorException.class);
+        runnerFor(catalog.baseUrl()).run(context -> {
+            ProductLookup lookup = context.getBean(ProductLookup.class);
+            long start = System.nanoTime();
+
+            assertThatThrownBy(() -> lookup.findAllById(List.of(1L)))
+                    .isInstanceOfSatisfying(
+                            CatalogUnavailableException.class,
+                            ex -> assertThat(ex.reason()).isEqualTo(Reason.TIMEOUT));
+            // read-timeout 500ms: phải bỏ cuộc sớm, không chờ đủ 3s của catalog chậm
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        });
+    }
+
+    @Test
+    void catalogDownIsReportedAsUnreachable() throws IOException {
+        int closedPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            closedPort = socket.getLocalPort(); // lấy một port trống rồi đóng: không ai nghe ở đó
+        }
+
+        runnerFor("http://127.0.0.1:" + closedPort)
+                .run(context -> assertThatThrownBy(
+                                () -> context.getBean(ProductLookup.class).findAllById(List.of(1L)))
+                        .isInstanceOfSatisfying(
+                                CatalogUnavailableException.class,
+                                ex -> assertThat(ex.reason()).isEqualTo(Reason.UNREACHABLE)));
+    }
+
+    @Test
+    void connectionResetIsReportedAsUnreachable() {
+        catalog.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+
+        runnerFor(catalog.baseUrl())
+                .run(context -> assertThatThrownBy(
+                                () -> context.getBean(ProductLookup.class).findAllById(List.of(1L)))
+                        .isInstanceOfSatisfying(
+                                CatalogUnavailableException.class,
+                                ex -> assertThat(ex.reason()).isEqualTo(Reason.UNREACHABLE)));
+    }
+
+    @Test
+    void catalogServerErrorIsReportedAsUpstreamError() {
+        catalog.stubFor(get(urlPathEqualTo(PATH)).willReturn(serverError()));
+
+        runnerFor(catalog.baseUrl())
+                .run(context -> assertThatThrownBy(
+                                () -> context.getBean(ProductLookup.class).findAllById(List.of(1L)))
+                        .isInstanceOfSatisfying(
+                                CatalogUnavailableException.class,
+                                ex -> assertThat(ex.reason()).isEqualTo(Reason.UPSTREAM_ERROR)));
     }
 }
