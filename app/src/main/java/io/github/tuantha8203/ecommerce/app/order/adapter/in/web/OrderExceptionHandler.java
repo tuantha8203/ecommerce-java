@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import io.github.tuantha8203.ecommerce.app.order.application.InvalidPaymentMethodException;
 import io.github.tuantha8203.ecommerce.app.order.application.PaymentDeclinedException;
 import io.github.tuantha8203.ecommerce.app.order.application.UnknownPromotionException;
+import io.github.tuantha8203.ecommerce.app.order.application.CustomerEmailRequiredException;
+import io.github.tuantha8203.ecommerce.app.order.application.OrderAccessDeniedException;
 
 import java.net.URI;
 
@@ -101,5 +103,18 @@ class OrderExceptionHandler {
         ProblemDetail problem = problem(402, "Thanh toán bị từ chối", ex.getMessage(), request);
         problem.setProperty("paymentId", ex.paymentId());
         return problem;
+    }
+
+    /**
+     * 403 (P37): đã đăng nhập, nhưng đơn/khách này không phải của bạn. Cùng title với 403 của Spring Security.
+     */
+    @ExceptionHandler(OrderAccessDeniedException.class)
+    ProblemDetail handleAccessDenied(OrderAccessDeniedException ex, HttpServletRequest request) {
+        return problem(403, "Không có quyền", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(CustomerEmailRequiredException.class)
+    ProblemDetail handleCustomerRequired(CustomerEmailRequiredException ex, HttpServletRequest request) {
+        return problem(400, "Thiếu khách hàng", ex.getMessage(), request);
     }
 }

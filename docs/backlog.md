@@ -11,3 +11,6 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
   có thể ghi đè ảnh vừa được xác nhận cùng lúc. Hướng: PUT chỉ `$set` các trường nó quản lý.
 - [ ] **`/.well-known/oauth-protected-resource`** (gặp ở P36): Spring Security quảng bá metadata của resource server (RFC 9728)
   trong `WWW-Authenticate`, nhưng luật mặc định `anyRequest().hasRole("ADMIN")` có thể chặn endpoint này. Kiểm tra, nếu cần thì `permitAll`.
+- [ ] **Hai kiểu thân 403** (gặp ở P37): 403 từ filter (`ProblemResponses`) có `"type":"about:blank"` và key theo thứ tự cố định;
+  403 từ controller (`ProblemDetail` của Spring + Jackson 3) không có `type`, key theo bảng chữ cái. Thống nhất một khung.
+- [ ] **Audit "ADMIN đặt hộ"** (gặp ở P37): đơn chỉ lưu khách (`customerEmail`), không lưu ai đặt hộ (`Requester.name`). Cần `created_by` hoặc log nghiệp vụ.
