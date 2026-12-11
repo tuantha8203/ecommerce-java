@@ -18,6 +18,7 @@
     <modules>
         <module>common</module>
         <module>app</module>
+        <module>catalog-service</module>
     </modules>
 
     <!-- 3. Biến dùng chung: Java version, encoding, version plugin -->
@@ -31,6 +32,7 @@
 
         <spring-boot.version>4.2.0</spring-boot.version>
         <springdoc.version>3.2.1</springdoc.version>
+        <aws-sdk.version>2.48.4</aws-sdk.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <archunit.version>1.5.1</archunit.version>
         <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>

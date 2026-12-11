@@ -1,0 +1,71 @@
+server:
+  # 8080 là monolith, 8180 là Keycloak
+  port: ${CATALOG_PORT:8081}
+
+spring:
+  application:
+    name: catalog-service
+  mongodb:
+    # P40 database-per-service: database "catalog", user "catalog" chỉ có quyền readWrite trên database này
+    # (tạo trong database catalog → authSource=catalog). Monolith không còn đọc được dữ liệu sản phẩm.
+    uri: mongodb://catalog:${CATALOG_MONGO_PASSWORD}@localhost:${MONGO_PORT:27017}/catalog?authSource=catalog
+  data:
+    mongodb:
+      representation:
+        # Lưu BigDecimal dạng Decimal128 (số), không phải chuỗi: so sánh khoảng giá mới đúng
+        big-decimal: decimal128
+    redis:
+      host: localhost
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      # Database 1: cache catalog không đụng key giỏ hàng của monolith (database 0)
+      database: 1
+      timeout: 500ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
+  config:
+    # Đọc .env ở thư mục đang chạy (gốc repo). Biến môi trường thật vẫn được ưu tiên hơn.
+    import: optional:file:.env[.properties]
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # CÙNG realm với monolith: token của một lần đăng nhập dùng được cho cả hai service
+          issuer-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce
+          jwk-set-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/ecommerce/protocol/openid-connect/certs
+          audiences: ecommerce-api
+
+app:
+  cors:
+    allowed-origins: http://localhost:3000
+
+catalog:
+  cache:
+    product-ttl: 10m
+  images:
+    max-size: 5MB
+    max-per-product: 10
+    upload-url-ttl: 5m
+
+storage:
+  s3:
+    # LocalStack (P34). AWS thật (P84): bỏ endpoint, access-key, secret-key (credentials từ IAM role, P85)
+    endpoint: http://localhost:${LOCALSTACK_PORT:4566}
+    region: us-east-1
+    bucket: ecommerce-product-images
+    # LocalStack chấp nhận mọi key. Đây KHÔNG phải secret.
+    access-key: test
+    secret-key: test
+    public-base-url: http://localhost:${LOCALSTACK_PORT:4566}/ecommerce-product-images
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+
+springdoc:
+  override-with-generic-response: false
+  swagger-ui:
+    try-it-out-enabled: true
