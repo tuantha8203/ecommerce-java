@@ -67,6 +67,30 @@ services:
       timeout: 5s
       retries: 20
 
+  keycloak:
+    # Không có bản LTS: chỉ bản mới nhất được vá. Ghim tag, nâng định kỳ.
+    image: quay.io/keycloak/keycloak:26.7.4
+    # start-dev: HTTP, database H2 trong container (mất khi xoá container). --import-realm: nạp realm nếu CHƯA có.
+    command: [ "start-dev", "--import-realm" ]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Đặt KEYCLOAK_ADMIN_PASSWORD trong .env}
+      KC_HEALTH_ENABLED: "true"
+      # Placeholder ${…} trong file realm đọc từ đây: mật khẩu user dev KHÔNG nằm trong git
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Đặt APP_ADMIN_PASSWORD trong .env}
+      APP_CUSTOMER_PASSWORD: ${APP_CUSTOMER_PASSWORD:?Đặt APP_CUSTOMER_PASSWORD trong .env}
+    ports:
+      # 8080 đã là của app: Keycloak ra máy host ở 8180
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./infra/keycloak/ecommerce-realm.json:/opt/keycloak/data/import/ecommerce-realm.json:ro
+    healthcheck:
+      # Image không có curl: gọi /health/ready ở cổng quản trị 9000 bằng /dev/tcp của bash
+      test: [ "CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3" ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   postgres-data:
   mongo-data:
