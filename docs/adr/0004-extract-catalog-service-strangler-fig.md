@@ -46,6 +46,7 @@ Từ Phase 5, mỗi bounded context sẽ thành một service riêng. Catalog đ
   *Cập nhật P41:* đã có timeout (connect 1s, read 2s). Catalog tắt → 503 `UNREACHABLE` ngay; catalog treo → 503
   `TIMEOUT` sau ~2s, không còn treo. Vẫn chưa có retry hay circuit breaker → **P48**.
 - Client phải biết hai địa chỉ (:8080, :8081) → **P42** (gateway).
+  *Cập nhật P42:* gateway ở :8000 là địa chỉ duy nhất cho client; :8080 và :8081 thành địa chỉ nội bộ, header `Location` cũng trỏ về :8000.
 - Đổi field trong `ProductSummary` ở một bên làm vỡ bên kia mà không test nào phát hiện → **P50** (contract test).
 - Database `ecommerce` của MongoDB vẫn còn bản copy dữ liệu catalog cũ, không ai đọc → xoá sau khi ổn định (backlog).
 - `common` là điểm ghép nối giữa các service: giữ nó nhỏ, chỉ hạ tầng, nếu không sẽ thành "distributed monolith".
