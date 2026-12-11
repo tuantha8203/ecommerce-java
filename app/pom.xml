@@ -19,10 +19,17 @@
         <excludedGroups>benchmark</excludedGroups>
         <!-- Không nằm trong BOM của Spring Boot nên phải tự ghi version. 7.x hỗ trợ Spring 7 / Boot 4 -->
         <shedlock.version>7.10.1</shedlock.version>
-        <!-- AWS SDK for Java v2: các module cùng version, quản lý bằng BOM -->
+        <!-- P41: không có trong BOM của Boot. Bản 3.13.x là bản ổn định (4.x còn beta) -->
+        <wiremock.version>3.13.2</wiremock.version>
     </properties>
 
     <dependencies>
+        <!-- P41: RestClient.Builder + HTTP Service Clients (@ImportHttpServices, spring.http.serviceclient.*).
+        Boot 4 tách thành module riêng; thiếu starter này thì không có property timeout nào được áp dụng -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
         <!-- P36: app là OAuth2 resource server, nhận JWT. Tên mới từ Boot 4 (tên cũ spring-boot-starter-oauth2-resource-server đã deprecated) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -62,6 +69,15 @@
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- P41: giả lập catalog-service bằng HTTP server thật trong test.
+        Bản standalone đã shade Jetty 11 + Jackson 2, nên không đụng Jetty/Jackson 3 của Boot 4 -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
 
