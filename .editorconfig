@@ -1,0 +1,6 @@
+root = true
+
+[*.java]
+# Không bao giờ gộp thành import x.*; (Spotless forbidWildcardImports sẽ chặn)
+ij_java_class_count_to_use_import_on_demand = 999
+ij_java_names_count_to_use_import_on_demand = 999

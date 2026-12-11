@@ -1,6 +1,11 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.*;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.SearchText;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.stereotype.Service;

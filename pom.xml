@@ -159,6 +159,8 @@
                                 <style>PALANTIR</style>
                                 <formatJavadoc>false</formatJavadoc>
                             </palantirJavaFormat>
+                            <!-- Chặn import x.*; (palantir không mở rộng chúng; IntelliJ hay tự gộp) -->
+                            <forbidWildcardImports/>
                         </java>
                     </configuration>
                 </plugin>
