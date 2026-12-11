@@ -31,31 +31,51 @@ class SecurityHeadersTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
     }
 
     @Test
     @DisplayName("response của API có đủ header bảo mật, CSP chặt nhất")
     void apiResponsesCarryStrictHeaders() throws Exception {
-        mvc.perform(get("/api/v1/payment-methods")).andExpect(header().string("Content-Security-Policy", SecurityConfig.API_CSP)).andExpect(header().string("X-Content-Type-Options", "nosniff")).andExpect(header().string("X-Frame-Options", "DENY")).andExpect(header().string("Referrer-Policy", "no-referrer")).andExpect(header().string("Permissions-Policy", Matchers.containsString("camera=()"))).andExpect(header().string(HttpHeaders.CACHE_CONTROL, Matchers.containsString("no-store"))).andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
+        mvc.perform(get("/api/v1/payment-methods"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.API_CSP))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Permissions-Policy", Matchers.containsString("camera=()")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, Matchers.containsString("no-store")))
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
     }
 
     @Test
     @DisplayName("Swagger UI đi chuỗi filter riêng, CSP cho phép script/style của chính nó")
     void swaggerUiGetsItsOwnCsp() throws Exception {
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(header().string("Content-Security-Policy", SecurityConfig.SWAGGER_CSP));
+        mvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.SWAGGER_CSP));
     }
 
     @Test
     @DisplayName("preflight từ frontend được phép: 200 + Access-Control-Allow-Origin, KHÔNG cần token")
     void preflightFromAllowedOriginSucceeds() throws Exception {
-        mvc.perform(options("/api/v1/orders").header(HttpHeaders.ORIGIN, FRONTEND).header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST").header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type")).andExpect(status().isOk()).andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, FRONTEND)).andExpect(header().exists(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS));
+        mvc.perform(options("/api/v1/orders")
+                        .header(HttpHeaders.ORIGIN, FRONTEND)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, FRONTEND))
+                .andExpect(header().exists(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS));
     }
 
     @Test
     @DisplayName("preflight từ origin lạ: 403, không có Access-Control-Allow-Origin")
     void preflightFromUnknownOriginIsRejected() throws Exception {
-        mvc.perform(options("/api/v1/products").header(HttpHeaders.ORIGIN, EVIL).header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")).andExpect(status().isForbidden()).andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+        mvc.perform(options("/api/v1/products")
+                        .header(HttpHeaders.ORIGIN, EVIL)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 
     @Test

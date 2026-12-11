@@ -14,12 +14,10 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,7 +50,16 @@ class OrderControllerTest {
     void createProduct() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "OC-" + suffix, "Ao test", null, new BigDecimal("150000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "OC-" + suffix,
+                        "Ao test",
+                        null,
+                        new BigDecimal("150000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     /**
@@ -70,13 +77,22 @@ class OrderControllerTest {
                 {"customerEmail":"khach@example.com","items":[{"productId":%d,"quantity":2}]}
                 """.formatted(productId);
 
-        mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated()).andExpect(header().string("Location", matchesPattern(".*/api/v1/orders/\\d+"))).andExpect(jsonPath("$.total").value(300000)).andExpect(jsonPath("$.items[0].sku").exists()).andExpect(jsonPath("$.items[0].lineTotal").value(300000));
+        mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", matchesPattern(".*/api/v1/orders/\\d+")))
+                .andExpect(jsonPath("$.total").value(300000))
+                .andExpect(jsonPath("$.items[0].sku").exists())
+                .andExpect(jsonPath("$.items[0].lineTotal").value(300000));
     }
 
     @Test
     @DisplayName("GET đơn không tồn tại → 404 Problem Details")
     void getMissingReturns404() throws Exception {
-        mockMvc.perform(get("/api/v1/orders/999999")).andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Không tìm thấy đơn hàng có id = 999999"));
+        mockMvc.perform(get("/api/v1/orders/999999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy đơn hàng có id = 999999"));
     }
 
     @Test
@@ -87,9 +103,15 @@ class OrderControllerTest {
                 {"customerEmail":"%s","items":[{"productId":%d,"quantity":1}]}
                 """.formatted(email, productId);
         for (int i = 0; i < 3; i++) {
-            mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+            mockMvc.perform(post("/api/v1/orders")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated());
         }
 
-        mockMvc.perform(get("/api/v1/orders").param("customerEmail", email).param("size", "2")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].items.length()").value(1));
+        mockMvc.perform(get("/api/v1/orders").param("customerEmail", email).param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].items.length()").value(1));
     }
 }

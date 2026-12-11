@@ -1,10 +1,8 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,7 +25,10 @@ class ProductTextSearchRepository {
         if (categoryId != null) {
             match.append("category._id", categoryId); // tên trường thật trong MongoDB (P18)
         }
-        List<Document> pipeline = List.of(new Document("$match", match), new Document("$addFields", new Document("score", new Document("$meta", "textScore"))), new Document("$sort", new Document("score", -1).append("_id", 1)), // _id phá thế hoà: thứ tự ổn định
+        List<Document> pipeline = List.of(
+                new Document("$match", match),
+                new Document("$addFields", new Document("score", new Document("$meta", "textScore"))),
+                new Document("$sort", new Document("score", -1).append("_id", 1)), // _id phá thế hoà: thứ tự ổn định
                 new Document("$limit", size));
 
         List<ProductSearchResult.Hit> hits = new ArrayList<>();

@@ -3,9 +3,7 @@ package io.github.tuantha8203.ecommerce.app.order.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
-
 import java.util.List;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

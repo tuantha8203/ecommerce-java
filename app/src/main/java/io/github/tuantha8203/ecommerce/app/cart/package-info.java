@@ -5,7 +5,9 @@
  * - catalog: lấy tên và giá HIỆN TẠI qua ProductLookup.
  * - shared: ResourceNotFoundException cho 404.
  */
-@ApplicationModule(displayName = "Cart", allowedDependencies = {"catalog", "shared"})
+@ApplicationModule(
+        displayName = "Cart",
+        allowedDependencies = {"catalog", "shared"})
 package io.github.tuantha8203.ecommerce.app.cart;
 
 import org.springframework.modulith.ApplicationModule;

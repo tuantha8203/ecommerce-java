@@ -15,15 +15,16 @@ public final class SearchText {
     private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
-    private SearchText() {
-    }
+    private SearchText() {}
 
     public static String normalize(String text) {
         if (text == null) {
             return null;
         }
         String lower = text.toLowerCase(Locale.ROOT).replace('đ', 'd');
-        String withoutMarks = COMBINING_MARKS.matcher(Normalizer.normalize(lower, Normalizer.Form.NFD)).replaceAll("");
+        String withoutMarks = COMBINING_MARKS
+                .matcher(Normalizer.normalize(lower, Normalizer.Form.NFD))
+                .replaceAll("");
         return WHITESPACE.matcher(withoutMarks).replaceAll(" ").strip();
     }
 }

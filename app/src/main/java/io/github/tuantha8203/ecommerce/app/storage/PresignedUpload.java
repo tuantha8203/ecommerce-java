@@ -7,5 +7,4 @@ import java.util.Map;
 /**
  * headers: những header client PHẢI gửi kèm, đúng giá trị (chúng nằm trong chữ ký).
  */
-public record PresignedUpload(URI url, Map<String, String> headers, Instant expiresAt) {
-}
+public record PresignedUpload(URI url, Map<String, String> headers, Instant expiresAt) {}

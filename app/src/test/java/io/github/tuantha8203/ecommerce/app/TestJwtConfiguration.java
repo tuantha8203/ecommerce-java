@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app;
 
 import java.util.List;
-
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -20,9 +19,12 @@ public class TestJwtConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder() {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(TestJwts.publicKey()).build();
-        JwtClaimValidator<List<String>> audience = new JwtClaimValidator<>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(TestJwts.AUDIENCE));
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(TestJwts.ISSUER), audience));
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withPublicKey(TestJwts.publicKey()).build();
+        JwtClaimValidator<List<String>> audience =
+                new JwtClaimValidator<>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(TestJwts.AUDIENCE));
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(TestJwts.ISSUER), audience));
         return decoder;
     }
 }

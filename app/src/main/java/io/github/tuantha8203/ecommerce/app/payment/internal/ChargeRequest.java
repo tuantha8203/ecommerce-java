@@ -6,6 +6,7 @@ public record ChargeRequest(Long orderId, BigDecimal amount, String currency, St
 
     @Override
     public String toString() {
-        return "ChargeRequest[orderId=%d, amount=%s %s, token=%s]".formatted(orderId, amount, currency, token == null ? null : "***");
+        return "ChargeRequest[orderId=%d, amount=%s %s, token=%s]"
+                .formatted(orderId, amount, currency, token == null ? null : "***");
     }
 }

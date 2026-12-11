@@ -7,8 +7,7 @@ import java.time.Duration;
  */
 final class SimulatedNetwork {
 
-    private SimulatedNetwork() {
-    }
+    private SimulatedNetwork() {}
 
     static void call(Duration latency) {
         try {

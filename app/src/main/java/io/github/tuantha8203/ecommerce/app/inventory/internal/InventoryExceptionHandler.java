@@ -1,9 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.inventory.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
-
 import java.net.URI;
-
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -21,7 +19,8 @@ class InventoryExceptionHandler {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail conflict(OptimisticLockingFailureException ex, HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Tồn kho vừa bị thay đổi bởi thao tác khác. Tải lại rồi thử lại.");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, "Tồn kho vừa bị thay đổi bởi thao tác khác. Tải lại rồi thử lại.");
         problem.setTitle("Xung đột cập nhật tồn kho");
         problem.setInstance(URI.create(request.getRequestURI()));
         return problem;

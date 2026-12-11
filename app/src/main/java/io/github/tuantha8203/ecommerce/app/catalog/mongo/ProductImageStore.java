@@ -26,7 +26,12 @@ public class ProductImageStore {
      * @return false nếu không thêm (đã đủ ảnh, hoặc key đã có, hoặc không có sản phẩm)
      */
     public boolean add(Long productId, ProductImage image, int maxImages) {
-        Query query = Query.query(Criteria.where("_id").is(productId).and("images." + (maxImages - 1)).exists(false).and("images.key").ne(image.key()));
+        Query query = Query.query(Criteria.where("_id")
+                .is(productId)
+                .and("images." + (maxImages - 1))
+                .exists(false)
+                .and("images.key")
+                .ne(image.key()));
         UpdateResult result = mongo.updateFirst(query, new Update().push("images", image), ProductDocument.class);
         return result.getModifiedCount() == 1;
     }

@@ -22,14 +22,12 @@ import io.github.tuantha8203.ecommerce.app.order.domain.Promotion;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCancelled;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderPaid;
-
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -45,7 +43,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Sự kiện được phát TRONG transaction; người nghe dùng @TransactionalEventListener sẽ chỉ nhận được sau commit.
  */
 @Service
-public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase, PayOrderUseCase {
+public class OrderApplicationService
+        implements PlaceOrderUseCase, FindOrdersUseCase, ChangeOrderStatusUseCase, PayOrderUseCase {
 
     static final int MAX_ATTEMPTS = 10;
 
@@ -62,7 +61,17 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     private final Clock clock;
     private final TransactionTemplate transactions;
 
-    public OrderApplicationService(OrderRepository orders, ProductCatalog catalog, OrderAuditLog auditLog, StockReservation stock, IdempotencyStore idempotency, PromotionCatalog promotions, PaymentGateway payments, ApplicationEventPublisher events, Clock clock, PlatformTransactionManager transactionManager) {
+    public OrderApplicationService(
+            OrderRepository orders,
+            ProductCatalog catalog,
+            OrderAuditLog auditLog,
+            StockReservation stock,
+            IdempotencyStore idempotency,
+            PromotionCatalog promotions,
+            PaymentGateway payments,
+            ApplicationEventPublisher events,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.orders = orders;
         this.catalog = catalog;
         this.auditLog = auditLog;
@@ -118,19 +127,31 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
             }
         }
 
-        List<OrderLine> lines = command.lines().stream().map(line -> OrderLine.of(catalog.findById(line.productId()).orElseThrow(() -> new OrderedProductNotFoundException(line.productId())), line.quantity())).toList();
+        List<OrderLine> lines = command.lines().stream()
+                .map(line -> OrderLine.of(
+                        catalog.findById(line.productId())
+                                .orElseThrow(() -> new OrderedProductNotFoundException(line.productId())),
+                        line.quantity()))
+                .toList();
         Order order = Order.place(command.customerEmail(), lines); // domain kiểm tra trước, rồi mới giữ hàng
 
         if (command.promoCode() != null) {
             // Strategy: chọn theo mã, KHÔNG có if/switch theo từng loại khuyến mãi ở đây
-            Promotion promotion = promotions.find(command.promoCode()).orElseThrow(() -> new UnknownPromotionException(command.promoCode()));
+            Promotion promotion = promotions
+                    .find(command.promoCode())
+                    .orElseThrow(() -> new UnknownPromotionException(command.promoCode()));
             order = order.applyPromotion(promotion.code(), promotion.discountFor(order));
         }
 
         quantitiesByProduct(lines).forEach(stock::reserve);
 
         Order saved = orders.save(order);
-        events.publishEvent(new OrderCreated(saved.id(), saved.customerEmail(), saved.total().amount(), saved.currency().getCurrencyCode(), clock.instant()));
+        events.publishEvent(new OrderCreated(
+                saved.id(),
+                saved.customerEmail(),
+                saved.total().amount(),
+                saved.currency().getCurrencyCode(),
+                clock.instant()));
         if (key != null) {
             // Cùng transaction với đơn: commit thì có cả hai, rollback thì không có cái nào (kể cả sự kiện ở trên)
             idempotency.save(command.customerEmail(), key, fingerprint, saved.id());
@@ -143,7 +164,8 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
             if (!stored.requestHash().equals(fingerprint)) {
                 throw new IdempotencyKeyReusedException(key);
             }
-            Order existing = orders.findById(stored.orderId()).orElseThrow(() -> new OrderNotFoundException(stored.orderId()));
+            Order existing =
+                    orders.findById(stored.orderId()).orElseThrow(() -> new OrderNotFoundException(stored.orderId()));
             return new PlaceOrderResult(existing, true);
         });
     }
@@ -224,7 +246,13 @@ public class OrderApplicationService implements PlaceOrderUseCase, FindOrdersUse
     }
 
     private void publishPaid(Order order, String paymentMethod) {
-        events.publishEvent(new OrderPaid(order.id(), order.customerEmail(), order.total().amount(), order.currency().getCurrencyCode(), paymentMethod, clock.instant()));
+        events.publishEvent(new OrderPaid(
+                order.id(),
+                order.customerEmail(),
+                order.total().amount(),
+                order.currency().getCurrencyCode(),
+                paymentMethod,
+                clock.instant()));
     }
 
     private Order load(Long orderId) {

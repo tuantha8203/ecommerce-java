@@ -6,7 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-
 import java.time.Instant;
 
 /**
@@ -36,8 +35,7 @@ public class StockItem {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected StockItem() {
-    }
+    protected StockItem() {}
 
     StockItem(Long productId, int available, Instant now) {
         requireNotNegative(available);
@@ -88,7 +86,8 @@ public class StockItem {
         requirePositive(quantity);
         if (quantity > reserved) {
             // Không phải lỗi của khách: dữ liệu kho lệch với đơn hàng. Báo to để phát hiện sớm.
-            throw new IllegalStateException("Sản phẩm id = %d chỉ đang giữ %d, không thể nhả/xuất %d".formatted(productId, reserved, quantity));
+            throw new IllegalStateException(
+                    "Sản phẩm id = %d chỉ đang giữ %d, không thể nhả/xuất %d".formatted(productId, reserved, quantity));
         }
     }
 

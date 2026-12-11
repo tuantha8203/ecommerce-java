@@ -25,8 +25,14 @@ class PaymentAdapter implements PaymentGateway {
     @Override
     public PaymentOutcome pay(Long orderId, Money amount, String method, String paymentToken) {
         try {
-            PaymentReceipt receipt = payments.pay(new PaymentRequest(orderId, amount.amount(), amount.currency().getCurrencyCode(), method, paymentToken));
-            return new PaymentOutcome(receipt.paymentId(), receipt.method(), receipt.status().name(), receipt.status() != PaymentStatus.DECLINED, receipt.message());
+            PaymentReceipt receipt = payments.pay(new PaymentRequest(
+                    orderId, amount.amount(), amount.currency().getCurrencyCode(), method, paymentToken));
+            return new PaymentOutcome(
+                    receipt.paymentId(),
+                    receipt.method(),
+                    receipt.status().name(),
+                    receipt.status() != PaymentStatus.DECLINED,
+                    receipt.message());
         } catch (UnsupportedPaymentMethodException e) {
             throw new InvalidPaymentMethodException(e.getMessage());
         }

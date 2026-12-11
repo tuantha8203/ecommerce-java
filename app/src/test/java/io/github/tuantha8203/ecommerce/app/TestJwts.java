@@ -5,14 +5,12 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
-
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -34,8 +32,7 @@ public final class TestJwts {
     private static final JwtEncoder ENCODER = encoder(KEY);
     private static final JwtEncoder FOREIGN_ENCODER = encoder(FOREIGN_KEY);
 
-    private TestJwts() {
-    }
+    private TestJwts() {}
 
     public static String admin() {
         return token("admin", "ADMIN", "CUSTOMER").build();
@@ -92,10 +89,23 @@ public final class TestJwts {
         }
 
         public String build() {
-            JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer).audience(List.of(audience)).subject(UUID.nameUUIDFromBytes(username.getBytes()).toString()).claim("preferred_username", username).claim("email", username + "@ecommerce.local").claim("realm_access", Map.of("roles", roles)).issuedAt(expiresAt.minus(Duration.ofMinutes(5))).expiresAt(expiresAt).build();
+            JwtClaimsSet claims = JwtClaimsSet.builder()
+                    .issuer(issuer)
+                    .audience(List.of(audience))
+                    .subject(UUID.nameUUIDFromBytes(username.getBytes()).toString())
+                    .claim("preferred_username", username)
+                    .claim("email", username + "@ecommerce.local")
+                    .claim("realm_access", Map.of("roles", roles))
+                    .issuedAt(expiresAt.minus(Duration.ofMinutes(5)))
+                    .expiresAt(expiresAt)
+                    .build();
             RSAKey key = foreign ? FOREIGN_KEY : KEY;
-            JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
-            return (foreign ? FOREIGN_ENCODER : ENCODER).encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+            JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)
+                    .keyId(key.getKeyID())
+                    .build();
+            return (foreign ? FOREIGN_ENCODER : ENCODER)
+                    .encode(JwtEncoderParameters.from(header, claims))
+                    .getTokenValue();
         }
     }
 

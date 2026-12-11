@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.catalog.mongo;
 
 import java.time.Instant;
-
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -10,5 +9,4 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * Đây là nguồn sự thật; ProductDocument.rating chỉ là bản tóm tắt tính từ đây.
  */
 @Document(collection = "reviews")
-public record ReviewDocument(@Id Long id, Long productId, int rating, String comment, Instant createdAt) {
-}
+public record ReviewDocument(@Id Long id, Long productId, int rating, String comment, Instant createdAt) {}

@@ -20,6 +20,7 @@ class CashOnDeliveryPayment implements PaymentMethod {
      */
     @Override
     public ChargeResult charge(ChargeRequest request) {
-        return ChargeResult.pendingCollection("Thu %s %s khi giao hàng".formatted(request.amount().toPlainString(), request.currency()));
+        return ChargeResult.pendingCollection(
+                "Thu %s %s khi giao hàng".formatted(request.amount().toPlainString(), request.currency()));
     }
 }

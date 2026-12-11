@@ -34,7 +34,13 @@ public final class Order {
     private final Money total;
     private final OrderStatus status;
 
-    private Order(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status, Money discount, String promoCode) {
+    private Order(
+            Long id,
+            String customerEmail,
+            List<OrderLine> lines,
+            OrderStatus status,
+            Money discount,
+            String promoCode) {
         if (customerEmail == null || customerEmail.isBlank()) {
             throw new OrderRuleViolationException("Đơn hàng phải có email khách hàng");
         }
@@ -59,7 +65,8 @@ public final class Order {
             throw new IllegalArgumentException("Giảm giá phải cùng loại tiền với đơn");
         }
         if (appliedDiscount.isGreaterThan(computedSubtotal)) {
-            throw new OrderRuleViolationException("Giảm giá %s vượt quá tạm tính %s".formatted(appliedDiscount, computedSubtotal));
+            throw new OrderRuleViolationException(
+                    "Giảm giá %s vượt quá tạm tính %s".formatted(appliedDiscount, computedSubtotal));
         }
         if (!appliedDiscount.isZero() && (promoCode == null || promoCode.isBlank())) {
             throw new IllegalArgumentException("Giảm giá phải đi kèm mã khuyến mãi");
@@ -80,7 +87,8 @@ public final class Order {
     public static Order place(String customerEmail, List<OrderLine> lines) {
         Order order = new Order(null, customerEmail, lines, OrderStatus.PENDING, null, null);
         if (order.subtotal.isGreaterThan(MAX_TOTAL_ON_PLACE)) {
-            throw new OrderRuleViolationException("Tổng giá trị đơn hàng %s vượt hạn mức %s".formatted(order.subtotal, MAX_TOTAL_ON_PLACE));
+            throw new OrderRuleViolationException(
+                    "Tổng giá trị đơn hàng %s vượt hạn mức %s".formatted(order.subtotal, MAX_TOTAL_ON_PLACE));
         }
         return order;
     }
@@ -96,7 +104,13 @@ public final class Order {
      * Dựng lại đơn đã lưu: CHỈ bất biến cấu trúc. Không áp chính sách khi đặt,
      * để đổi hạn mức sau này không làm đơn cũ "không đọc lên được".
      */
-    public static Order restore(Long id, String customerEmail, List<OrderLine> lines, OrderStatus status, Money discount, String promoCode) {
+    public static Order restore(
+            Long id,
+            String customerEmail,
+            List<OrderLine> lines,
+            OrderStatus status,
+            Money discount,
+            String promoCode) {
         return new Order(Objects.requireNonNull(id, "id"), customerEmail, lines, status, discount, promoCode);
     }
 

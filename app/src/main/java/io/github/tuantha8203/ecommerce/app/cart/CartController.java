@@ -9,10 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-
 import java.util.Locale;
 import java.util.regex.Pattern;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -43,7 +41,8 @@ public class CartController {
     /**
      * Đúng định dạng UUID phiên bản 4 (ngẫu nhiên). Từ chối "khach-1", UUID toàn số 0, UUID v1 (theo thời gian, đoán được).
      */
-    private static final Pattern UUID_V4 = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+    private static final Pattern UUID_V4 =
+            Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
 
     private static final String PROBLEM_JSON = "application/problem+json";
 
@@ -54,38 +53,70 @@ public class CartController {
     }
 
     @GetMapping
-    @Operation(summary = "Xem giỏ hàng", description = "Đã đăng nhập: giỏ của bạn. Chưa đăng nhập: gửi X-Cart-Id (UUID v4).")
-    public CartView view(Authentication authentication, @Parameter(description = "Chỉ khi CHƯA đăng nhập: UUID v4 do client tự sinh") @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId) {
+    @Operation(
+            summary = "Xem giỏ hàng",
+            description = "Đã đăng nhập: giỏ của bạn. Chưa đăng nhập: gửi X-Cart-Id (UUID v4).")
+    public CartView view(
+            Authentication authentication,
+            @Parameter(description = "Chỉ khi CHƯA đăng nhập: UUID v4 do client tự sinh")
+                    @RequestHeader(name = GUEST_CART_HEADER, required = false)
+                    String guestCartId) {
         return cartService.view(ownerOf(authentication, guestCartId));
     }
 
     @PostMapping("/items")
-    @Operation(summary = "Thêm sản phẩm vào giỏ", description = "Đã có thì cộng dồn. Tối đa 99 cái mỗi sản phẩm, 50 sản phẩm mỗi giỏ.")
+    @Operation(
+            summary = "Thêm sản phẩm vào giỏ",
+            description = "Đã có thì cộng dồn. Tối đa 99 cái mỗi sản phẩm, 50 sản phẩm mỗi giỏ.")
     @ApiResponse(responseCode = "200", description = "Giỏ sau khi thêm")
-    @ApiResponse(responseCode = "400", description = "Dữ liệu hoặc mã giỏ không hợp lệ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
-    @ApiResponse(responseCode = "404", description = "Sản phẩm không tồn tại", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
-    @ApiResponse(responseCode = "422", description = "Vượt giới hạn giỏ hàng", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
-    public CartView add(Authentication authentication, @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId, @Valid @RequestBody CartItemRequest request) {
+    @ApiResponse(
+            responseCode = "400",
+            description = "Dữ liệu hoặc mã giỏ không hợp lệ",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiValidationProblem.class)))
+    @ApiResponse(
+            responseCode = "404",
+            description = "Sản phẩm không tồn tại",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    @ApiResponse(
+            responseCode = "422",
+            description = "Vượt giới hạn giỏ hàng",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    public CartView add(
+            Authentication authentication,
+            @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId,
+            @Valid @RequestBody CartItemRequest request) {
         return cartService.add(ownerOf(authentication, guestCartId), request.productId(), request.quantity());
     }
 
     @PutMapping("/items/{productId}")
     @Operation(summary = "Đặt số lượng của một sản phẩm", description = "Chưa có trong giỏ thì thêm mới.")
-    public CartView setQuantity(Authentication authentication, @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId, @PathVariable Long productId, @Valid @RequestBody CartQuantityRequest request) {
+    public CartView setQuantity(
+            Authentication authentication,
+            @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId,
+            @PathVariable Long productId,
+            @Valid @RequestBody CartQuantityRequest request) {
         return cartService.setQuantity(ownerOf(authentication, guestCartId), productId, request.quantity());
     }
 
     @DeleteMapping("/items/{productId}")
     @Operation(summary = "Bỏ một sản phẩm khỏi giỏ")
-    @ApiResponse(responseCode = "404", description = "Sản phẩm không có trong giỏ", content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
-    public CartView remove(Authentication authentication, @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId, @PathVariable Long productId) {
+    @ApiResponse(
+            responseCode = "404",
+            description = "Sản phẩm không có trong giỏ",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ApiProblem.class)))
+    public CartView remove(
+            Authentication authentication,
+            @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId,
+            @PathVariable Long productId) {
         return cartService.remove(ownerOf(authentication, guestCartId), productId);
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Xoá cả giỏ")
-    public void clear(Authentication authentication, @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId) {
+    public void clear(
+            Authentication authentication,
+            @RequestHeader(name = GUEST_CART_HEADER, required = false) String guestCartId) {
         cartService.clear(ownerOf(authentication, guestCartId));
     }
 

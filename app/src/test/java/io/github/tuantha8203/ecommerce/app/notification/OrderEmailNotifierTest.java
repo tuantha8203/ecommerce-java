@@ -8,12 +8,10 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCancelled;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderPaid;
-
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +45,8 @@ class OrderEmailNotifierTest {
     void createdEmail() {
         notifier.onCreated(new OrderCreated(41L, "a@example.com", new BigDecimal("405000"), "VND", AT));
 
-        verify(sender).send("a@example.com", "Đơn hàng #41 đã được đặt lúc 2026-12-10 09:30:15. Tổng thanh toán: 405000 VND");
+        verify(sender)
+                .send("a@example.com", "Đơn hàng #41 đã được đặt lúc 2026-12-10 09:30:15. Tổng thanh toán: 405000 VND");
         verifyNoMoreInteractions(sender);
     }
 

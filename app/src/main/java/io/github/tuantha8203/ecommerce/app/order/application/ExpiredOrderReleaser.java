@@ -4,12 +4,10 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.ChangeOrder
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.ReleaseExpiredOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderExpiryStore;
 import io.github.tuantha8203.ecommerce.app.order.domain.IllegalOrderStatusTransitionException;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,7 +36,12 @@ class ExpiredOrderReleaser implements ReleaseExpiredOrdersUseCase {
     private final Duration holdFor;
     private final int batchSize;
 
-    ExpiredOrderReleaser(OrderExpiryStore expiryStore, ChangeOrderStatusUseCase lifecycle, Clock clock, @Value("${orders.expiry.hold-for:15m}") Duration holdFor, @Value("${orders.expiry.batch-size:100}") int batchSize) {
+    ExpiredOrderReleaser(
+            OrderExpiryStore expiryStore,
+            ChangeOrderStatusUseCase lifecycle,
+            Clock clock,
+            @Value("${orders.expiry.hold-for:15m}") Duration holdFor,
+            @Value("${orders.expiry.batch-size:100}") int batchSize) {
         this.expiryStore = expiryStore;
         this.lifecycle = lifecycle;
         this.clock = clock;
@@ -60,14 +63,24 @@ class ExpiredOrderReleaser implements ReleaseExpiredOrdersUseCase {
                 log.info("Huỷ đơn #{}: giữ hàng quá {} mà chưa thanh toán", id, holdFor);
             } catch (IllegalOrderStatusTransitionException | ConcurrencyFailureException e) {
                 skipped++;
-                log.info("Bỏ qua đơn #{}: vừa được xử lý ở nơi khác ({})", id, e.getClass().getSimpleName());
+                log.info(
+                        "Bỏ qua đơn #{}: vừa được xử lý ở nơi khác ({})",
+                        id,
+                        e.getClass().getSimpleName());
             } catch (TransientDataAccessException e) {
                 // ConcurrencyFailureException cũng là Transient… nhưng đã bắt ở trên (catch con trước, cha sau)
                 skipped++;
-                log.warn("Lỗi tạm thời khi huỷ đơn #{} ({}), thử lại lượt sau", id, e.getClass().getSimpleName());
+                log.warn(
+                        "Lỗi tạm thời khi huỷ đơn #{} ({}), thử lại lượt sau",
+                        id,
+                        e.getClass().getSimpleName());
             } catch (RuntimeException e) {
                 failed++;
-                log.error("Không huỷ được đơn #{}: {}. Đánh dấu để các lượt sau bỏ qua, cần người xử lý", id, e.getMessage(), e);
+                log.error(
+                        "Không huỷ được đơn #{}: {}. Đánh dấu để các lượt sau bỏ qua, cần người xử lý",
+                        id,
+                        e.getMessage(),
+                        e);
                 markFailed(id, e);
             }
         }

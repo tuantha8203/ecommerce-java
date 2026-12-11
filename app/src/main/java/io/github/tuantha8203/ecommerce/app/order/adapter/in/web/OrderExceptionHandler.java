@@ -1,19 +1,17 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.CustomerEmailRequiredException;
 import io.github.tuantha8203.ecommerce.app.order.application.IdempotencyKeyReusedException;
+import io.github.tuantha8203.ecommerce.app.order.application.InvalidPaymentMethodException;
+import io.github.tuantha8203.ecommerce.app.order.application.OrderAccessDeniedException;
 import io.github.tuantha8203.ecommerce.app.order.application.OrderConflictException;
 import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException;
+import io.github.tuantha8203.ecommerce.app.order.application.PaymentDeclinedException;
+import io.github.tuantha8203.ecommerce.app.order.application.UnknownPromotionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.IllegalOrderStatusTransitionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
 import jakarta.servlet.http.HttpServletRequest;
-import io.github.tuantha8203.ecommerce.app.order.application.InvalidPaymentMethodException;
-import io.github.tuantha8203.ecommerce.app.order.application.PaymentDeclinedException;
-import io.github.tuantha8203.ecommerce.app.order.application.UnknownPromotionException;
-import io.github.tuantha8203.ecommerce.app.order.application.CustomerEmailRequiredException;
-import io.github.tuantha8203.ecommerce.app.order.application.OrderAccessDeniedException;
-
 import java.net.URI;
-
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -74,7 +72,11 @@ class OrderExceptionHandler {
      */
     @ExceptionHandler(ConcurrencyFailureException.class)
     ProblemDetail handleConcurrentChange(ConcurrencyFailureException ex, HttpServletRequest request) {
-        return problem(409, "Đơn hàng vừa bị thay đổi", "Đơn hàng vừa được thay đổi bởi thao tác khác. Tải lại rồi thử lại.", request);
+        return problem(
+                409,
+                "Đơn hàng vừa bị thay đổi",
+                "Đơn hàng vừa được thay đổi bởi thao tác khác. Tải lại rồi thử lại.",
+                request);
     }
 
     private static ProblemDetail problem(int status, String title, String detail, HttpServletRequest request) {

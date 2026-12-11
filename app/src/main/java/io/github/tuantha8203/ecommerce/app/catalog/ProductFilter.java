@@ -5,5 +5,4 @@ import java.math.BigDecimal;
 /**
  * Điều kiện lọc. Trường nào null thì không lọc theo trường đó.
  */
-record ProductFilter(Long categoryId, BigDecimal minPrice, BigDecimal maxPrice, String brand) {
-}
+record ProductFilter(Long categoryId, BigDecimal minPrice, BigDecimal maxPrice, String brand) {}

@@ -4,9 +4,7 @@ import io.github.tuantha8203.ecommerce.app.catalog.ProductLookup;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.ProductCatalog;
 import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.ProductSnapshot;
-
 import java.util.Optional;
-
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,6 +23,8 @@ class CatalogProductAdapter implements ProductCatalog {
 
     @Override
     public Optional<ProductSnapshot> findById(Long productId) {
-        return productLookup.findById(productId).map(product -> new ProductSnapshot(product.id(), product.sku(), Money.vnd(product.price())));
+        return productLookup
+                .findById(productId)
+                .map(product -> new ProductSnapshot(product.id(), product.sku(), Money.vnd(product.price())));
     }
 }

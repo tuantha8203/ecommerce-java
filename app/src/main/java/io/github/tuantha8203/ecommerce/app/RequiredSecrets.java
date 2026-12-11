@@ -1,7 +1,6 @@
 package io.github.tuantha8203.ecommerce.app;
 
 import java.util.List;
-
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
@@ -24,9 +23,12 @@ public final class RequiredSecrets implements ApplicationContextInitializer<Conf
     }
 
     static void check(Environment env) {
-        List<String> missing = KEYS.stream().filter(key -> !StringUtils.hasText(env.getProperty(key))).toList();
+        List<String> missing = KEYS.stream()
+                .filter(key -> !StringUtils.hasText(env.getProperty(key)))
+                .toList();
         if (!missing.isEmpty()) {
-            throw new IllegalStateException("Thiếu secret bắt buộc: " + missing + ". Dev: cp .env.example .env ở gốc repo. Môi trường khác: đặt biến môi trường.");
+            throw new IllegalStateException("Thiếu secret bắt buộc: " + missing
+                    + ". Dev: cp .env.example .env ở gốc repo. Môi trường khác: đặt biến môi trường.");
         }
     }
 }

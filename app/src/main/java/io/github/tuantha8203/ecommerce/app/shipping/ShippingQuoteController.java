@@ -22,8 +22,13 @@ public class ShippingQuoteController {
     }
 
     @GetMapping("/quotes")
-    @Operation(summary = "Hỏi phí từ mọi hãng vận chuyển", description = "PARALLEL (mặc định): song song trên virtual thread, hãng chậm quá timeout bị bỏ qua. " + "SEQUENTIAL: lần lượt, để so sánh thời gian.")
-    public QuoteResult quotes(@Parameter(example = "1200") @RequestParam @Min(1) @Max(50_000) int weightGrams, @RequestParam(defaultValue = "PARALLEL") QuoteMode mode) {
+    @Operation(
+            summary = "Hỏi phí từ mọi hãng vận chuyển",
+            description = "PARALLEL (mặc định): song song trên virtual thread, hãng chậm quá timeout bị bỏ qua. "
+                    + "SEQUENTIAL: lần lượt, để so sánh thời gian.")
+    public QuoteResult quotes(
+            @Parameter(example = "1200") @RequestParam @Min(1) @Max(50_000) int weightGrams,
+            @RequestParam(defaultValue = "PARALLEL") QuoteMode mode) {
         return service.quote(new ShipmentRequest(weightGrams), mode);
     }
 }

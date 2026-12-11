@@ -18,18 +18,31 @@ class DomainModelRulesTest {
 
     private static final String DOMAIN = "io.github.tuantha8203.ecommerce.app.order.domain";
 
-    private static final JavaClasses CLASSES = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages(DOMAIN);
+    private static final JavaClasses CLASSES = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages(DOMAIN);
 
     @Test
     @DisplayName("mọi field trong domain đều final: không gì đổi được sau khi tạo")
     void fieldsAreFinal() {
-        fields().that().areDeclaredInClassesThat().resideInAPackage(DOMAIN + "..").should().beFinal().check(CLASSES);
+        fields().that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage(DOMAIN + "..")
+                .should()
+                .beFinal()
+                .check(CLASSES);
     }
 
     @Test
     @DisplayName("domain không có setter")
     void noSetters() {
-        noMethods().that().areDeclaredInClassesThat().resideInAPackage(DOMAIN + "..").should().haveNameStartingWith("set").check(CLASSES);
+        noMethods()
+                .that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage(DOMAIN + "..")
+                .should()
+                .haveNameStartingWith("set")
+                .check(CLASSES);
     }
 
     @Test

@@ -23,7 +23,10 @@ class S3StorageConfig {
 
     @Bean
     S3Client s3Client(S3StorageProperties properties) {
-        S3ClientBuilder builder = S3Client.builder().region(Region.of(properties.region())).credentialsProvider(credentials(properties)).forcePathStyle(properties.endpoint() != null);
+        S3ClientBuilder builder = S3Client.builder()
+                .region(Region.of(properties.region()))
+                .credentialsProvider(credentials(properties))
+                .forcePathStyle(properties.endpoint() != null);
         if (properties.endpoint() != null) {
             builder.endpointOverride(properties.endpoint());
         }
@@ -32,7 +35,12 @@ class S3StorageConfig {
 
     @Bean
     S3Presigner s3Presigner(S3StorageProperties properties) {
-        S3Presigner.Builder builder = S3Presigner.builder().region(Region.of(properties.region())).credentialsProvider(credentials(properties)).serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(properties.endpoint() != null).build());
+        S3Presigner.Builder builder = S3Presigner.builder()
+                .region(Region.of(properties.region()))
+                .credentialsProvider(credentials(properties))
+                .serviceConfiguration(S3Configuration.builder()
+                        .pathStyleAccessEnabled(properties.endpoint() != null)
+                        .build());
         if (properties.endpoint() != null) {
             builder.endpointOverride(properties.endpoint());
         }
@@ -41,7 +49,8 @@ class S3StorageConfig {
 
     private static AwsCredentialsProvider credentials(S3StorageProperties properties) {
         if (properties.accessKey() != null && !properties.accessKey().isBlank()) {
-            return StaticCredentialsProvider.create(AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()));
+            return StaticCredentialsProvider.create(
+                    AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()));
         }
         return DefaultCredentialsProvider.builder().build();
     }

@@ -19,23 +19,61 @@ class HexagonalArchitectureTest {
 
     private static final String ORDER = "io.github.tuantha8203.ecommerce.app.order";
 
-    private static final JavaClasses CLASSES = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages("io.github.tuantha8203.ecommerce.app");
+    private static final JavaClasses CLASSES = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("io.github.tuantha8203.ecommerce.app");
 
     @Test
     @DisplayName("domain chỉ dùng Java chuẩn và chính nó: không Spring, không JPA, không gì khác")
     void domainIsPlainJava() {
-        classes().that().resideInAPackage(ORDER + ".domain..").should().onlyDependOnClassesThat().resideInAnyPackage(ORDER + ".domain..", "java..").check(CLASSES);
+        classes()
+                .that()
+                .resideInAPackage(ORDER + ".domain..")
+                .should()
+                .onlyDependOnClassesThat()
+                .resideInAnyPackage(ORDER + ".domain..", "java..")
+                .check(CLASSES);
     }
 
     @Test
     @DisplayName("application không biết adapter, JPA, Hibernate, web, Spring Data hay module catalog")
     void applicationDoesNotKnowInfrastructure() {
-        noClasses().that().resideInAPackage(ORDER + ".application..").should().dependOnClassesThat().resideInAnyPackage(ORDER + ".adapter..", "jakarta.persistence..", "org.hibernate..", "org.springframework.web..", "org.springframework.data..", "io.github.tuantha8203.ecommerce.app.catalog..", "io.github.tuantha8203.ecommerce.app.catalog..", "io.github.tuantha8203.ecommerce.app.inventory..", "io.github.tuantha8203.ecommerce.app.inventory..", "io.github.tuantha8203.ecommerce.app.payment..").check(CLASSES);
+        noClasses()
+                .that()
+                .resideInAPackage(ORDER + ".application..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        ORDER + ".adapter..",
+                        "jakarta.persistence..",
+                        "org.hibernate..",
+                        "org.springframework.web..",
+                        "org.springframework.data..",
+                        "io.github.tuantha8203.ecommerce.app.catalog..",
+                        "io.github.tuantha8203.ecommerce.app.catalog..",
+                        "io.github.tuantha8203.ecommerce.app.inventory..",
+                        "io.github.tuantha8203.ecommerce.app.inventory..",
+                        "io.github.tuantha8203.ecommerce.app.payment..")
+                .check(CLASSES);
     }
 
     @Test
     @DisplayName("phụ thuộc chỉ chỉ vào trong: adapters → application → domain")
     void dependenciesPointInward() {
-        layeredArchitecture().consideringOnlyDependenciesInLayers().layer("Domain").definedBy(ORDER + ".domain..").layer("Application").definedBy(ORDER + ".application..").layer("Adapters").definedBy(ORDER + ".adapter..").whereLayer("Adapters").mayNotBeAccessedByAnyLayer().whereLayer("Application").mayOnlyBeAccessedByLayers("Adapters").whereLayer("Domain").mayOnlyBeAccessedByLayers("Application", "Adapters").check(CLASSES);
+        layeredArchitecture()
+                .consideringOnlyDependenciesInLayers()
+                .layer("Domain")
+                .definedBy(ORDER + ".domain..")
+                .layer("Application")
+                .definedBy(ORDER + ".application..")
+                .layer("Adapters")
+                .definedBy(ORDER + ".adapter..")
+                .whereLayer("Adapters")
+                .mayNotBeAccessedByAnyLayer()
+                .whereLayer("Application")
+                .mayOnlyBeAccessedByLayers("Adapters")
+                .whereLayer("Domain")
+                .mayOnlyBeAccessedByLayers("Application", "Adapters")
+                .check(CLASSES);
     }
 }

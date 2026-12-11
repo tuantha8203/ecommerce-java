@@ -2,14 +2,12 @@ package io.github.tuantha8203.ecommerce.app.catalog.mongo;
 
 import io.github.tuantha8203.ecommerce.app.catalog.ProductLookup;
 import io.github.tuantha8203.ecommerce.app.catalog.ProductSummary;
-
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
-
 import org.springframework.stereotype.Component;
 
 /**
@@ -32,7 +30,9 @@ class MongoProductLookup implements ProductLookup {
 
     @Override
     public Map<Long, ProductSummary> findAllById(Collection<Long> productIds) {
-        return StreamSupport.stream(products.findAllById(productIds).spliterator(), false).map(MongoProductLookup::toSummary).collect(Collectors.toMap(ProductSummary::id, Function.identity()));
+        return StreamSupport.stream(products.findAllById(productIds).spliterator(), false)
+                .map(MongoProductLookup::toSummary)
+                .collect(Collectors.toMap(ProductSummary::id, Function.identity()));
     }
 
     private static ProductSummary toSummary(ProductDocument product) {

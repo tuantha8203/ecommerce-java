@@ -10,8 +10,7 @@ final class CartPricing {
     static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("500000");
     static final BigDecimal SHIPPING_FEE = new BigDecimal("30000");
 
-    private CartPricing() {
-    }
+    private CartPricing() {}
 
     static BigDecimal shippingFee(BigDecimal subtotal) {
         if (subtotal.signum() == 0) {

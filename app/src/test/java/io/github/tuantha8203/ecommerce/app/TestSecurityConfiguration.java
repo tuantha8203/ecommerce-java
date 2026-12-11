@@ -17,6 +17,7 @@ public class TestSecurityConfiguration {
 
     @Bean
     MockMvcBuilderCustomizer actAsAdminByDefault() {
-        return builder -> builder.defaultRequest(get("/").with(user("test-admin").roles("ADMIN")));
+        return builder ->
+                builder.defaultRequest(get("/").with(user("test-admin").roles("ADMIN")));
     }
 }

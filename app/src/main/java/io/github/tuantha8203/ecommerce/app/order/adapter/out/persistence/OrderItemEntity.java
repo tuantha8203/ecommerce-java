@@ -11,7 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-
 import java.math.BigDecimal;
 import java.util.Currency;
 
@@ -39,8 +38,7 @@ public class OrderItemEntity {
     @Column(nullable = false)
     private int quantity;
 
-    protected OrderItemEntity() {
-    }
+    protected OrderItemEntity() {}
 
     OrderItemEntity(OrderEntity order, OrderLine line) {
         this.order = order;

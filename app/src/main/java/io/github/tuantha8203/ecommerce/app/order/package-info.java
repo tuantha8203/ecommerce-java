@@ -5,7 +5,9 @@
  * - payment: thu tiền qua Payments (P30).
  * Từ P31 order KHÔNG gọi notification: nó phát sự kiện (order.event), ai cần thì tự lắng nghe.
  */
-@ApplicationModule(displayName = "Order", allowedDependencies = {"catalog", "inventory", "payment", "shared"})
+@ApplicationModule(
+        displayName = "Order",
+        allowedDependencies = {"catalog", "inventory", "payment", "shared"})
 package io.github.tuantha8203.ecommerce.app.order;
 
 import org.springframework.modulith.ApplicationModule;

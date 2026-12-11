@@ -3,13 +3,11 @@ package io.github.tuantha8203.ecommerce.app.storage.internal;
 import io.github.tuantha8203.ecommerce.app.storage.ObjectStorage;
 import io.github.tuantha8203.ecommerce.app.storage.PresignedUpload;
 import io.github.tuantha8203.ecommerce.app.storage.StoredObject;
-
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -38,8 +36,14 @@ class S3ObjectStorage implements ObjectStorage {
 
     @Override
     public PresignedUpload presignUpload(String key, String contentType, long sizeBytes, Duration validFor) {
-        PutObjectRequest put = PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType).contentLength(sizeBytes).build();
-        PresignedPutObjectRequest presigned = presigner.presignPutObject(request -> request.signatureDuration(validFor).putObjectRequest(put));
+        PutObjectRequest put = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .contentType(contentType)
+                .contentLength(sizeBytes)
+                .build();
+        PresignedPutObjectRequest presigned = presigner.presignPutObject(
+                request -> request.signatureDuration(validFor).putObjectRequest(put));
 
         Map<String, String> headers = new TreeMap<>();
         presigned.signedHeaders().forEach((name, values) -> {
@@ -53,7 +57,8 @@ class S3ObjectStorage implements ObjectStorage {
     @Override
     public Optional<StoredObject> head(String key) {
         try {
-            HeadObjectResponse response = s3.headObject(request -> request.bucket(bucket).key(key));
+            HeadObjectResponse response =
+                    s3.headObject(request -> request.bucket(bucket).key(key));
             return Optional.of(new StoredObject(key, response.contentType(), response.contentLength()));
         } catch (S3Exception e) {
             if (e.statusCode() == 404) {

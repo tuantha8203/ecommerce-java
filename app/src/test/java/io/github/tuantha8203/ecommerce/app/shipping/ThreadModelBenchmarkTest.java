@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -32,15 +31,35 @@ class ThreadModelBenchmarkTest {
     private static final int CORES = Runtime.getRuntime().availableProcessors();
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
 
-    record Row(String name, long medianMillis, int peakPlatformThreads) {
-    }
+    record Row(String name, long medianMillis, int peakPlatformThreads) {}
 
     @Test
     @DisplayName("I/O-bound: 5.000 tác vụ, mỗi tác vụ chờ 50 ms")
     void ioBound() {
         run(Executors::newVirtualThreadPerTaskExecutor, 500, ThreadModelBenchmarkTest::io); // khởi động JIT
 
-        List<Row> rows = List.of(measure("Platform, pool cố định 100", () -> Executors.newFixedThreadPool(100), IO_TASKS, ThreadModelBenchmarkTest::io), measure("Platform, 1 thread/tác vụ", () -> Executors.newThreadPerTaskExecutor(Thread.ofPlatform().factory()), IO_TASKS, ThreadModelBenchmarkTest::io), measure("Virtual, 1 thread/tác vụ", Executors::newVirtualThreadPerTaskExecutor, IO_TASKS, ThreadModelBenchmarkTest::io), measure("Virtual, chờ trong synchronized", Executors::newVirtualThreadPerTaskExecutor, IO_TASKS, ThreadModelBenchmarkTest::ioInsideSynchronized));
+        List<Row> rows = List.of(
+                measure(
+                        "Platform, pool cố định 100",
+                        () -> Executors.newFixedThreadPool(100),
+                        IO_TASKS,
+                        ThreadModelBenchmarkTest::io),
+                measure(
+                        "Platform, 1 thread/tác vụ",
+                        () -> Executors.newThreadPerTaskExecutor(
+                                Thread.ofPlatform().factory()),
+                        IO_TASKS,
+                        ThreadModelBenchmarkTest::io),
+                measure(
+                        "Virtual, 1 thread/tác vụ",
+                        Executors::newVirtualThreadPerTaskExecutor,
+                        IO_TASKS,
+                        ThreadModelBenchmarkTest::io),
+                measure(
+                        "Virtual, chờ trong synchronized",
+                        Executors::newVirtualThreadPerTaskExecutor,
+                        IO_TASKS,
+                        ThreadModelBenchmarkTest::ioInsideSynchronized));
         print("I/O-bound: %d tác vụ × %d ms, %d CPU".formatted(IO_TASKS, IO_LATENCY.toMillis(), CORES), rows);
 
         assertThat(rows.get(2).medianMillis()).isLessThan(rows.get(0).medianMillis()); // virtual nhanh hơn pool 100
@@ -51,7 +70,17 @@ class ThreadModelBenchmarkTest {
     void cpuBound() {
         run(() -> Executors.newFixedThreadPool(CORES), 20, ThreadModelBenchmarkTest::cpu); // khởi động JIT
 
-        List<Row> rows = List.of(measure("Platform, pool = số CPU (%d)".formatted(CORES), () -> Executors.newFixedThreadPool(CORES), CPU_TASKS, ThreadModelBenchmarkTest::cpu), measure("Virtual, 1 thread/tác vụ", Executors::newVirtualThreadPerTaskExecutor, CPU_TASKS, ThreadModelBenchmarkTest::cpu));
+        List<Row> rows = List.of(
+                measure(
+                        "Platform, pool = số CPU (%d)".formatted(CORES),
+                        () -> Executors.newFixedThreadPool(CORES),
+                        CPU_TASKS,
+                        ThreadModelBenchmarkTest::cpu),
+                measure(
+                        "Virtual, 1 thread/tác vụ",
+                        Executors::newVirtualThreadPerTaskExecutor,
+                        CPU_TASKS,
+                        ThreadModelBenchmarkTest::cpu));
         print("CPU-bound: %d tác vụ SHA-256, %d CPU".formatted(CPU_TASKS, CORES), rows);
     }
 
@@ -115,7 +144,8 @@ class ThreadModelBenchmarkTest {
         lines.add("");
         lines.add("=== " + title + " ===");
         lines.add("%-34s %12s %14s".formatted("Cấu hình", "trung vị", "peakPlatform"));
-        rows.forEach(row -> lines.add("%-34s %9d ms %14d".formatted(row.name(), row.medianMillis(), row.peakPlatformThreads())));
+        rows.forEach(row ->
+                lines.add("%-34s %9d ms %14d".formatted(row.name(), row.medianMillis(), row.peakPlatformThreads())));
         System.out.println(String.join(System.lineSeparator(), lines));
     }
 }

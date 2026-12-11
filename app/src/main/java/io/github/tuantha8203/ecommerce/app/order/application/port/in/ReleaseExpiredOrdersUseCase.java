@@ -13,6 +13,5 @@ public interface ReleaseExpiredOrdersUseCase {
      * skipped: bỏ qua, lượt sau thử lại (nơi khác vừa xử lý, hoặc lỗi tạm thời);
      * failed: lỗi không tự khỏi, đã đánh dấu, các lượt sau KHÔNG thử lại nữa.
      */
-    record ReleaseResult(int found, int cancelled, int skipped, int failed) {
-    }
+    record ReleaseResult(int found, int cancelled, int skipped, int failed) {}
 }

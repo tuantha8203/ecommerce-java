@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.ReleaseExpiredOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.ReleaseExpiredOrdersUseCase.ReleaseResult;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,7 +14,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
-
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
@@ -57,10 +55,14 @@ class ExpiredOrderReleaseJobTest {
     @AfterEach
     void cleanUp() {
         orderIds.forEach(id -> {
-            jdbc.sql("delete from order_items where order_id = :id").param("id", id).update();
+            jdbc.sql("delete from order_items where order_id = :id")
+                    .param("id", id)
+                    .update();
             jdbc.sql("delete from orders where id = :id").param("id", id).update();
         });
-        jdbc.sql("delete from stock_items where product_id = :id").param("id", productId).update();
+        jdbc.sql("delete from stock_items where product_id = :id")
+                .param("id", productId)
+                .update();
     }
 
     @Test
@@ -81,7 +83,8 @@ class ExpiredOrderReleaseJobTest {
     }
 
     @Test
-    @DisplayName("2 lượt chạy song song KHÔNG có khoá: mỗi đơn chỉ huỷ một lần, hàng chỉ trả một lần, không đơn nào bị gắn lỗi oan")
+    @DisplayName(
+            "2 lượt chạy song song KHÔNG có khoá: mỗi đơn chỉ huỷ một lần, hàng chỉ trả một lần, không đơn nào bị gắn lỗi oan")
     void concurrentRunsWithoutLockStillReleaseOnce() throws Exception {
         stock(0, 10);
         for (int i = 0; i < 5; i++) {
@@ -107,11 +110,13 @@ class ExpiredOrderReleaseJobTest {
         assertThat(cancelled).isEqualTo(5);
         assertThat(orderIds).allSatisfy(id -> assertThat(status(id)).isEqualTo("CANCELLED"));
         assertThat(stock()).containsExactly(10, 0); // trả 2 lần thì đã là (20, -10) → vi phạm check constraint
-        assertThat(markedFailed()).isZero(); // bên đến sau có thể gặp lỗi "chỉ đang giữ 0", nhưng không được gắn nhãn đơn đã huỷ
+        assertThat(markedFailed())
+                .isZero(); // bên đến sau có thể gặp lỗi "chỉ đang giữ 0", nhưng không được gắn nhãn đơn đã huỷ
     }
 
     @Test
-    @DisplayName("instance khác đang giữ khoá: job bỏ qua lượt; nhả khoá thì chạy; chạy xong còn giữ khoá thêm lockAtLeastFor")
+    @DisplayName(
+            "instance khác đang giữ khoá: job bỏ qua lượt; nhả khoá thì chạy; chạy xong còn giữ khoá thêm lockAtLeastFor")
     void jobRespectsTheLock() {
         stock(0, 2);
         Long expired = order("PENDING", 20);
@@ -143,7 +148,9 @@ class ExpiredOrderReleaseJobTest {
         assertThat(stock()).containsExactly(3, 0);
         assertThat(expiryError(poison)).contains("chỉ đang giữ 0");
 
-        assertThat(releaser.releaseExpired().found()).as("đơn đã đánh dấu không còn được lấy ra").isZero();
+        assertThat(releaser.releaseExpired().found())
+                .as("đơn đã đánh dấu không còn được lấy ra")
+                .isZero();
     }
 
     // ---------------------------------------------------------------- dữ liệu
@@ -153,7 +160,11 @@ class ExpiredOrderReleaseJobTest {
     }
 
     private void stock(int available, int reserved) {
-        jdbc.sql("insert into stock_items (product_id, available, reserved) values (:id, :available, :reserved)").param("id", productId).param("available", available).param("reserved", reserved).update();
+        jdbc.sql("insert into stock_items (product_id, available, reserved) values (:id, :available, :reserved)")
+                .param("id", productId)
+                .param("available", available)
+                .param("reserved", reserved)
+                .update();
     }
 
     private Long order(String status, int ageMinutes) {
@@ -167,29 +178,50 @@ class ExpiredOrderReleaseJobTest {
         Long id = jdbc.sql("""
                 insert into orders (customer_email, total_amount, currency, status, created_at)
                 values ('p33-job@example.com', 200000, 'VND', :status, now() - make_interval(mins => :age))
-                returning id""").param("status", status).param("age", ageMinutes).query(Long.class).single();
-        jdbc.sql("insert into order_items (order_id, product_id, sku, unit_price, quantity) values (:order, :product, 'P33-SKU', 100000, 2)").param("order", id).param("product", product).update();
+                returning id""")
+                .param("status", status)
+                .param("age", ageMinutes)
+                .query(Long.class)
+                .single();
+        jdbc.sql(
+                        "insert into order_items (order_id, product_id, sku, unit_price, quantity) values (:order, :product, 'P33-SKU', 100000, 2)")
+                .param("order", id)
+                .param("product", product)
+                .update();
         orderIds.add(id);
         return id;
     }
 
     private String status(Long orderId) {
-        return jdbc.sql("select status from orders where id = :id").param("id", orderId).query(String.class).single();
+        return jdbc.sql("select status from orders where id = :id")
+                .param("id", orderId)
+                .query(String.class)
+                .single();
     }
 
     private String expiryError(Long orderId) {
-        return jdbc.sql("select expiry_error from orders where id = :id").param("id", orderId).query(String.class).single();
+        return jdbc.sql("select expiry_error from orders where id = :id")
+                .param("id", orderId)
+                .query(String.class)
+                .single();
     }
 
     private long markedFailed() {
-        return jdbc.sql("select count(*) from orders where id in (:ids) and expiry_failed_at is not null").param("ids", orderIds).query(Long.class).single();
+        return jdbc.sql("select count(*) from orders where id in (:ids) and expiry_failed_at is not null")
+                .param("ids", orderIds)
+                .query(Long.class)
+                .single();
     }
 
     private List<Integer> stock() {
-        return jdbc.sql("select available, reserved from stock_items where product_id = :id").param("id", productId).query((rs, row) -> List.of(rs.getInt("available"), rs.getInt("reserved"))).single();
+        return jdbc.sql("select available, reserved from stock_items where product_id = :id")
+                .param("id", productId)
+                .query((rs, row) -> List.of(rs.getInt("available"), rs.getInt("reserved")))
+                .single();
     }
 
     private static LockConfiguration lockConfig() {
-        return new LockConfiguration(Instant.now(), ExpiredOrderReleaseJob.LOCK_NAME, Duration.ofMinutes(1), Duration.ZERO);
+        return new LockConfiguration(
+                Instant.now(), ExpiredOrderReleaseJob.LOCK_NAME, Duration.ofMinutes(1), Duration.ZERO);
     }
 }

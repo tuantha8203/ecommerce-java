@@ -13,7 +13,6 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,7 +25,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -90,22 +88,40 @@ class OrderNotificationsTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "notify-" + suffix + "@example.com";
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "NTF-" + suffix.toUpperCase(), "Hang notify", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "NTF-" + suffix.toUpperCase(),
+                        "Hang notify",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("delete from payments where order_id in (select id from orders where customer_email = :email)").param("email", email).update();
-        jdbc.sql("delete from order_items where product_id = :id").param("id", productId).update();
-        jdbc.sql("delete from orders where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
+        jdbc.sql("delete from payments where order_id in (select id from orders where customer_email = :email)")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_items where product_id = :id")
+                .param("id", productId)
+                .update();
+        jdbc.sql("delete from orders where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_audit_log where customer_email = :email")
+                .param("email", email)
+                .update();
         products.deleteById(productId);
     }
 
     @Test
     @DisplayName("sự kiện phát trong transaction đã COMMIT → gửi email")
     void committedEventSendsEmail(CapturedOutput output) {
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> publisher.publishEvent(created(900_001L)));
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> publisher.publishEvent(created(900_001L)));
 
         assertThat(output.getOut()).contains("Gửi tới " + email + ": Đơn hàng #900001 đã được đặt");
     }
@@ -118,8 +134,8 @@ class OrderNotificationsTest {
             status.setRollbackOnly();
         });
 
-        assertThat(events.stream(OrderCreated.class)).hasSize(1);   // sự kiện CÓ được phát…
-        assertThat(output.getOut()).doesNotContain("#900002");      // …nhưng không ai nhận
+        assertThat(events.stream(OrderCreated.class)).hasSize(1); // sự kiện CÓ được phát…
+        assertThat(output.getOut()).doesNotContain("#900002"); // …nhưng không ai nhận
     }
 
     @Test
@@ -135,7 +151,10 @@ class OrderNotificationsTest {
     void placingAnOrderEmailsTheCustomer(CapturedOutput output) throws Exception {
         Long id = createOrder(null);
 
-        assertThat(events.stream(OrderCreated.class)).singleElement().extracting(OrderCreated::orderId).isEqualTo(id);
+        assertThat(events.stream(OrderCreated.class))
+                .singleElement()
+                .extracting(OrderCreated::orderId)
+                .isEqualTo(id);
         assertThat(output.getOut()).contains("Gửi tới " + email + ": Đơn hàng #" + id + " đã được đặt");
     }
 
@@ -161,8 +180,10 @@ class OrderNotificationsTest {
         }
         assertThat(ids).hasSize(1);
         Long id = ids.iterator().next();
-        // Đếm MỌI email gửi tới khách: với @EventListener, các lần thử bị rollback cũng gửi, kèm id của đơn KHÔNG tồn tại
-        assertThat(StringUtils.countOccurrencesOf(output.getOut(), "Gửi tới " + email + ": Đơn hàng #")).isEqualTo(1);
+        // Đếm MỌI email gửi tới khách: với @EventListener, các lần thử bị rollback cũng gửi, kèm id của đơn KHÔNG tồn
+        // tại
+        assertThat(StringUtils.countOccurrencesOf(output.getOut(), "Gửi tới " + email + ": Đơn hàng #"))
+                .isEqualTo(1);
         assertThat(output.getOut()).contains("Gửi tới " + email + ": Đơn hàng #" + id + " đã được đặt");
     }
 
@@ -171,10 +192,15 @@ class OrderNotificationsTest {
     void payAndCancelSendEmails(CapturedOutput output) throws Exception {
         Long id = createOrder(null);
 
-        mockMvc.perform(post("/api/v1/orders/{id}/payments", id).contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"COD\"}")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/orders/{id}/payments", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"COD\"}"))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/orders/{id}/cancel", id)).andExpect(status().isOk());
 
-        assertThat(output.getOut()).contains("Đơn hàng #" + id + " đã được thanh toán (COD)").contains("Đơn hàng #" + id + " đã bị huỷ");
+        assertThat(output.getOut())
+                .contains("Đơn hàng #" + id + " đã được thanh toán (COD)")
+                .contains("Đơn hàng #" + id + " đã bị huỷ");
     }
 
     private OrderCreated created(Long orderId) {
@@ -182,11 +208,18 @@ class OrderNotificationsTest {
     }
 
     private Long createOrder(String idempotencyKey) throws Exception {
-        MockHttpServletRequestBuilder request = post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":1}]}".formatted(email, productId));
+        MockHttpServletRequestBuilder request = post("/api/v1/orders")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":1}]}"
+                        .formatted(email, productId));
         if (idempotencyKey != null) {
             request.header("Idempotency-Key", idempotencyKey);
         }
-        String body = mockMvc.perform(request).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String body = mockMvc.perform(request)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 }

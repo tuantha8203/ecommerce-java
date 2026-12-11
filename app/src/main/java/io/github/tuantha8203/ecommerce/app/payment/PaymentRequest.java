@@ -10,6 +10,7 @@ public record PaymentRequest(Long orderId, BigDecimal amount, String currency, S
 
     @Override
     public String toString() {
-        return "PaymentRequest[orderId=%d, amount=%s %s, method=%s, token=%s]".formatted(orderId, amount, currency, method, token == null ? null : "***");
+        return "PaymentRequest[orderId=%d, amount=%s %s, method=%s, token=%s]"
+                .formatted(orderId, amount, currency, method, token == null ? null : "***");
     }
 }

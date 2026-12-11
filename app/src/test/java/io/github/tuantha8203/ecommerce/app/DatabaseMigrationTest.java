@@ -30,12 +30,18 @@ class DatabaseMigrationTest {
     @Test
     @DisplayName("V7: bảng catalog đã rời PostgreSQL (ADR-002)")
     void catalogTablesAreGone() {
-        assertThat(jdbc.sql("select to_regclass('products') is null and to_regclass('categories') is null").query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("select to_regclass('products') is null and to_regclass('categories') is null")
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
     }
 
     @Test
     @DisplayName("check constraint chặn tổng tiền âm ngay tại database, kể cả khi bỏ qua tầng ứng dụng")
     void databaseRejectsNegativeOrderTotal() {
-        assertThatThrownBy(() -> jdbc.sql("insert into orders (customer_email, total_amount) values ('ck@example.com', -1)").update()).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.sql(
+                                "insert into orders (customer_email, total_amount) values ('ck@example.com', -1)")
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

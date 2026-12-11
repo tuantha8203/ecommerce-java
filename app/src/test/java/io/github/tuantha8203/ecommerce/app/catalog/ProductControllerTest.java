@@ -3,6 +3,8 @@ package io.github.tuantha8203.ecommerce.app.catalog;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -12,22 +14,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.data.mongodb.core.query.Criteria.where;
-import static org.springframework.data.mongodb.core.query.Query.query;
-
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import org.junit.jupiter.api.AfterEach;
-import org.springframework.data.mongodb.core.MongoTemplate;
-
-import java.net.URI;
-import java.util.UUID;
 
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
+import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
+import java.net.URI;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -69,7 +67,11 @@ class ProductControllerTest {
     @Test
     @DisplayName("POST tạo sản phẩm → 201, có Location, id và categoryId")
     void createReturns201WithLocation() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(randomSku(), 150000))).andExpect(status().isCreated()).andExpect(header().string("Location", matchesPattern(".*/api/v1/products/\\d+"))).andExpect(jsonPath("$.id").isNumber()).andExpect(jsonPath("$.categoryId").value(categoryId));
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(randomSku(), 150000)))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", matchesPattern(".*/api/v1/products/\\d+")))
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.categoryId").value(categoryId));
     }
 
     @Test
@@ -77,7 +79,11 @@ class ProductControllerTest {
     void listReturns200() throws Exception {
         createProduct();
 
-        mockMvc.perform(get(PRODUCTS)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.page").value(0)).andExpect(jsonPath("$.size").value(20));
+        mockMvc.perform(get(PRODUCTS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20));
     }
 
     @Test
@@ -85,7 +91,9 @@ class ProductControllerTest {
     void getExistingReturns200() throws Exception {
         URI location = createProduct();
 
-        mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.price").value(150000));
+        mockMvc.perform(get(location))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(150000));
     }
 
     @Test
@@ -94,7 +102,9 @@ class ProductControllerTest {
         String sku = randomSku();
         URI location = createProduct(sku);
 
-        mockMvc.perform(put(location).contentType(MediaType.APPLICATION_JSON).content(body(sku, 199000))).andExpect(status().isOk()).andExpect(jsonPath("$.price").value(199000));
+        mockMvc.perform(put(location).contentType(MediaType.APPLICATION_JSON).content(body(sku, 199000)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(199000));
     }
 
     @Test
@@ -113,9 +123,18 @@ class ProductControllerTest {
                 {"sku":"%s","name":"Dien thoai","price":8990000,"categoryId":%d,
                  "attributes":{"ramGb":8,"storageGb":256,"has5g":true,"colors":["Đen","Trắng"]}}
                 """.formatted(randomSku(), categoryId);
-        String location = mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String location = mockMvc.perform(
+                        post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getHeader("Location");
 
-        mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.attributes.ramGb").value(8)).andExpect(jsonPath("$.attributes.has5g").value(true)).andExpect(jsonPath("$.attributes.colors[1]").value("Trắng"));
+        mockMvc.perform(get(location))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attributes.ramGb").value(8))
+                .andExpect(jsonPath("$.attributes.has5g").value(true))
+                .andExpect(jsonPath("$.attributes.colors[1]").value("Trắng"));
     }
 
     // ---------- Lỗi ----------
@@ -123,13 +142,21 @@ class ProductControllerTest {
     @Test
     @DisplayName("GET id không tồn tại → 404 Problem Details")
     void getMissingReturns404Problem() throws Exception {
-        mockMvc.perform(get(PRODUCTS + "/999999")).andExpect(status().isNotFound()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.title").value("Không tìm thấy")).andExpect(jsonPath("$.detail").value("Không tìm thấy sản phẩm có id = 999999")).andExpect(jsonPath("$.instance").value(PRODUCTS + "/999999"));
+        mockMvc.perform(get(PRODUCTS + "/999999"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Không tìm thấy"))
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy sản phẩm có id = 999999"))
+                .andExpect(jsonPath("$.instance").value(PRODUCTS + "/999999"));
     }
 
     @Test
     @DisplayName("PUT id không tồn tại → 404, không tự tạo mới")
     void updateMissingReturns404() throws Exception {
-        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(body(randomSku(), 199000))).andExpect(status().isNotFound());
+        mockMvc.perform(put(PRODUCTS + "/999999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(randomSku(), 199000)))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -145,7 +172,9 @@ class ProductControllerTest {
                 {"sku":"%s","name":"Ao thun nam","price":150000,"categoryId":999999}
                 """.formatted(randomSku());
 
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(bodyWithMissingCategory)).andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Không tìm thấy danh mục có id = 999999"));
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(bodyWithMissingCategory))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Không tìm thấy danh mục có id = 999999"));
     }
 
     @Test
@@ -154,37 +183,58 @@ class ProductControllerTest {
         String sku = randomSku();
         createProduct(sku);
 
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(sku, 150000))).andExpect(status().isConflict()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(jsonPath("$.title").value("Xung đột dữ liệu"));
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(sku, 150000)))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Xung đột dữ liệu"));
     }
 
     @Test
     @DisplayName("POST dữ liệu sai → 400, danh sách lỗi sắp theo tên trường")
     void createWithInvalidBodyReturns400Problem() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest()).andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON)).andExpect(header().doesNotExist("Location")).andExpect(jsonPath("$.errors", hasSize(4))).andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("categoryId", "name", "price", "sku"))).andExpect(jsonPath("$.errors[0].field").value("categoryId")).andExpect(jsonPath("$.errors[0].message").value("không được để trống")).andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().doesNotExist("Location"))
+                .andExpect(jsonPath("$.errors", hasSize(4)))
+                .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("categoryId", "name", "price", "sku")))
+                .andExpect(jsonPath("$.errors[0].field").value("categoryId"))
+                .andExpect(jsonPath("$.errors[0].message").value("không được để trống"))
+                .andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
     }
 
     @Test
     @DisplayName("PUT dữ liệu sai → 400, kể cả khi id không tồn tại")
     void updateWithInvalidBodyReturns400EvenIfMissing() throws Exception {
-        mockMvc.perform(put(PRODUCTS + "/999999").contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY)).andExpect(status().isBadRequest());
+        mockMvc.perform(put(PRODUCTS + "/999999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(INVALID_BODY))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("POST JSON hỏng → 400 Problem Details")
     void createWithMalformedJsonReturns400Problem() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"sku\":")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Không đọc được request"));
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content("{\"sku\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Không đọc được request"));
     }
 
     @Test
     @DisplayName("PATCH (method không hỗ trợ) → 405, có header Allow")
     void unsupportedMethodReturns405Problem() throws Exception {
-        mockMvc.perform(patch(PRODUCTS + "/1").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isMethodNotAllowed()).andExpect(header().exists("Allow"));
+        mockMvc.perform(patch(PRODUCTS + "/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists("Allow"));
     }
 
     @Test
     @DisplayName("POST với Content-Type không phải JSON → 415")
     void unsupportedMediaTypeReturns415Problem() throws Exception {
-        mockMvc.perform(post(PRODUCTS).contentType(MediaType.TEXT_PLAIN).content("hello")).andExpect(status().isUnsupportedMediaType());
+        mockMvc.perform(post(PRODUCTS).contentType(MediaType.TEXT_PLAIN).content("hello"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 
     // ---------- Hàm hỗ trợ ----------
@@ -194,7 +244,12 @@ class ProductControllerTest {
     }
 
     private URI createProduct(String sku) throws Exception {
-        String location = mockMvc.perform(post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(sku, 150000))).andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String location = mockMvc.perform(
+                        post(PRODUCTS).contentType(MediaType.APPLICATION_JSON).content(body(sku, 150000)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getHeader("Location");
         return URI.create(location);
     }
 

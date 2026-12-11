@@ -14,12 +14,10 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,12 +62,23 @@ class CartOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         aliceName = "p38-alice-" + suffix;
         bobName = "p38-bob-" + suffix;
         guestCartId = UUID.randomUUID().toString();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "P38-" + suffix.toUpperCase(), "Ao P38", null, new BigDecimal("100000"), CategoryRef.of(categories.findBySlug("ao").orElseThrow()), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "P38-" + suffix.toUpperCase(),
+                        "Ao P38",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(categories.findBySlug("ao").orElseThrow()),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
@@ -81,23 +90,35 @@ class CartOwnershipTest {
     @Test
     @DisplayName("khách vãng lai: X-Cart-Id phải là UUID v4 (mã dễ đoán bị từ chối)")
     void guestCartIdMustBeRandomUuid() throws Exception {
-        mvc.perform(get("/api/v1/cart").header(CartController.GUEST_CART_HEADER, "khach-1")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/cart").header(CartController.GUEST_CART_HEADER, "00000000-0000-0000-0000-000000000000")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/cart").header("X-Customer-Id", "customer@ecommerce.local")).andExpect(status().isBadRequest()); // chiêu cũ hết tác dụng
-        mvc.perform(get("/api/v1/cart").header(CartController.GUEST_CART_HEADER, guestCartId)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/cart").header(CartController.GUEST_CART_HEADER, "khach-1"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/cart")
+                        .header(CartController.GUEST_CART_HEADER, "00000000-0000-0000-0000-000000000000"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/cart").header("X-Customer-Id", "customer@ecommerce.local"))
+                .andExpect(status().isBadRequest()); // chiêu cũ hết tác dụng
+        mvc.perform(get("/api/v1/cart").header(CartController.GUEST_CART_HEADER, guestCartId))
+                .andExpect(status().isOk());
     }
 
     @Test
     @DisplayName("đã đăng nhập: giỏ theo token, header X-Cart-Id của người khác bị bỏ qua")
     void loggedInCartComesFromTokenNotHeader() throws Exception {
-        add(post("/api/v1/cart/items").header(CartController.GUEST_CART_HEADER, guestCartId)).andExpect(status().isOk());
+        add(post("/api/v1/cart/items").header(CartController.GUEST_CART_HEADER, guestCartId))
+                .andExpect(status().isOk());
 
         String alice = TestJwts.token(aliceName, "CUSTOMER").build();
-        mvc.perform(get("/api/v1/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice).header(CartController.GUEST_CART_HEADER, guestCartId)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/v1/cart")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + alice)
+                        .header(CartController.GUEST_CART_HEADER, guestCartId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
 
-        add(post("/api/v1/cart/items").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice)).andExpect(status().isOk());
+        add(post("/api/v1/cart/items").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice))
+                .andExpect(status().isOk());
         assertThat(redis.hasKey(userKey(aliceName))).isTrue();
-        assertThat(redis.opsForHash().size(CartRepository.key("g:" + guestCartId))).isEqualTo(1); // giỏ khách không bị đụng tới
+        assertThat(redis.opsForHash().size(CartRepository.key("g:" + guestCartId)))
+                .isEqualTo(1); // giỏ khách không bị đụng tới
     }
 
     @Test
@@ -105,14 +126,18 @@ class CartOwnershipTest {
     void usersCannotSeeEachOthersCart() throws Exception {
         String alice = TestJwts.token(aliceName, "CUSTOMER").build();
         String bob = TestJwts.token(bobName, "CUSTOMER").build();
-        add(post("/api/v1/cart/items").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice)).andExpect(status().isOk());
+        add(post("/api/v1/cart/items").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice))
+                .andExpect(status().isOk());
 
-        mvc.perform(get("/api/v1/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + bob)).andExpect(jsonPath("$.items.length()").value(0));
-        mvc.perform(get("/api/v1/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice)).andExpect(jsonPath("$.items.length()").value(1));
+        mvc.perform(get("/api/v1/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + bob))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/v1/cart").header(HttpHeaders.AUTHORIZATION, "Bearer " + alice))
+                .andExpect(jsonPath("$.items.length()").value(1));
     }
 
     private ResultActions add(MockHttpServletRequestBuilder request) throws Exception {
-        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content("{\"productId\":%d,\"quantity\":1}".formatted(productId)));
+        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productId\":%d,\"quantity\":1}".formatted(productId)));
     }
 
     /**

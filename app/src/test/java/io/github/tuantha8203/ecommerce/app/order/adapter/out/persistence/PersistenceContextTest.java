@@ -8,11 +8,9 @@ import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceUnitUtil;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,7 +35,9 @@ class PersistenceContextTest {
 
     @BeforeEach
     void createOrder() {
-        Order order = Order.place("pc-" + UUID.randomUUID() + "@example.com", List.of(new OrderLine(1L, "PC-SKU", Money.vnd(150_000), 1)));
+        Order order = Order.place(
+                "pc-" + UUID.randomUUID() + "@example.com",
+                List.of(new OrderLine(1L, "PC-SKU", Money.vnd(150_000), 1)));
         orderId = orderJpaRepository.save(OrderEntity.fromDomain(order)).getId(); // cascade lưu luôn dòng hàng
 
         entityManager.flush();
@@ -61,7 +61,8 @@ class PersistenceContextTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(entityManager.find(OrderEntity.class, orderId).getTotalAmount()).isEqualByComparingTo("199000");
+        assertThat(entityManager.find(OrderEntity.class, orderId).getTotalAmount())
+                .isEqualByComparingTo("199000");
     }
 
     @Test

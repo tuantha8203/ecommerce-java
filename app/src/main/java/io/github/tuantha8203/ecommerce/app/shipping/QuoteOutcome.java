@@ -8,7 +8,9 @@ import java.math.BigDecimal;
 public record QuoteOutcome(String carrier, Status status, BigDecimal fee, Integer etaDays, String message) {
 
     public enum Status {
-        OK, TIMEOUT, ERROR
+        OK,
+        TIMEOUT,
+        ERROR
     }
 
     static QuoteOutcome ok(CarrierQuote quote) {

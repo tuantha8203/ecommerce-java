@@ -1,9 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.catalog;
 
 import jakarta.servlet.http.HttpServletRequest;
-
 import java.net.URI;
-
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -33,7 +31,8 @@ class ProductImageExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Quá số ảnh cho phép", ex, request);
     }
 
-    private static ProblemDetail problem(HttpStatus status, String title, RuntimeException ex, HttpServletRequest request) {
+    private static ProblemDetail problem(
+            HttpStatus status, String title, RuntimeException ex, HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
         problem.setTitle(title);
         problem.setInstance(URI.create(request.getRequestURI()));

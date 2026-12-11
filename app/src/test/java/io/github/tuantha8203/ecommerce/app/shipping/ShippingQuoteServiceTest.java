@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,7 +28,8 @@ class ShippingQuoteServiceTest {
     @Test
     @DisplayName("song song: thời gian ≈ hãng chậm nhất, không phải tổng")
     void parallelTakesAboutTheSlowest() {
-        service = new ShippingQuoteService(List.of(fake("A", 200, 30_000), fake("B", 200, 20_000), fake("C", 200, 25_000)), TIMEOUT);
+        service = new ShippingQuoteService(
+                List.of(fake("A", 200, 30_000), fake("B", 200, 20_000), fake("C", 200, 25_000)), TIMEOUT);
 
         QuoteResult result = service.parallel(REQUEST);
 
@@ -41,20 +41,26 @@ class ShippingQuoteServiceTest {
     @Test
     @DisplayName("tuần tự: thời gian ≈ TỔNG độ trễ")
     void sequentialTakesTheSum() {
-        service = new ShippingQuoteService(List.of(fake("A", 200, 30_000), fake("B", 200, 20_000), fake("C", 200, 25_000)), TIMEOUT);
+        service = new ShippingQuoteService(
+                List.of(fake("A", 200, 30_000), fake("B", 200, 20_000), fake("C", 200, 25_000)), TIMEOUT);
 
         assertThat(service.sequential(REQUEST).elapsedMs()).isGreaterThanOrEqualTo(600);
     }
 
     @Test
-    @DisplayName("hãng quá chậm: TIMEOUT sau 300 ms, không giữ chân cả request; rẻ nhất chọn trong các hãng kịp trả lời")
+    @DisplayName(
+            "hãng quá chậm: TIMEOUT sau 300 ms, không giữ chân cả request; rẻ nhất chọn trong các hãng kịp trả lời")
     void slowCarrierTimesOut() {
         service = new ShippingQuoteService(List.of(fake("FAST", 100, 30_000), fake("SLOW", 2_000, 10_000)), TIMEOUT);
 
         QuoteResult result = service.parallel(REQUEST);
 
         assertThat(result.elapsedMs()).isLessThan(800);
-        assertThat(result.quotes()).filteredOn(quote -> quote.carrier().equals("SLOW")).singleElement().extracting(QuoteOutcome::status).isEqualTo(QuoteOutcome.Status.TIMEOUT);
+        assertThat(result.quotes())
+                .filteredOn(quote -> quote.carrier().equals("SLOW"))
+                .singleElement()
+                .extracting(QuoteOutcome::status)
+                .isEqualTo(QuoteOutcome.Status.TIMEOUT);
         assertThat(result.cheapest().carrier()).isEqualTo("FAST"); // SLOW rẻ hơn nhưng không kịp
     }
 
@@ -65,10 +71,13 @@ class ShippingQuoteServiceTest {
 
         QuoteResult result = service.parallel(REQUEST);
 
-        assertThat(result.quotes()).filteredOn(quote -> quote.carrier().equals("BROKEN")).singleElement().satisfies(quote -> {
-            assertThat(quote.status()).isEqualTo(QuoteOutcome.Status.ERROR);
-            assertThat(quote.message()).contains("503");
-        });
+        assertThat(result.quotes())
+                .filteredOn(quote -> quote.carrier().equals("BROKEN"))
+                .singleElement()
+                .satisfies(quote -> {
+                    assertThat(quote.status()).isEqualTo(QuoteOutcome.Status.ERROR);
+                    assertThat(quote.message()).contains("503");
+                });
         assertThat(result.cheapest().carrier()).isEqualTo("OK");
     }
 

@@ -25,14 +25,22 @@ public class ProductImageController {
     }
 
     @PostMapping("/upload-url")
-    @Operation(summary = "Bước 1: xin URL để upload một ảnh", description = "App KHÔNG nhận file. Client PUT file thẳng lên uploadUrl, kèm đúng các headers, trước expiresAt.")
-    public ImageUploadResponse uploadUrl(@Parameter(example = "1") @PathVariable Long id, @Valid @RequestBody ImageUploadRequest request) {
+    @Operation(
+            summary = "Bước 1: xin URL để upload một ảnh",
+            description =
+                    "App KHÔNG nhận file. Client PUT file thẳng lên uploadUrl, kèm đúng các headers, trước expiresAt.")
+    public ImageUploadResponse uploadUrl(
+            @Parameter(example = "1") @PathVariable Long id, @Valid @RequestBody ImageUploadRequest request) {
         return service.prepareUpload(id, request);
     }
 
     @PostMapping
-    @Operation(summary = "Bước 3: xác nhận ảnh đã upload, gắn vào sản phẩm", description = "App kiểm tra object trên S3 (có thật, đúng loại, đúng cỡ) rồi lưu URL. Gọi lại với cùng key: không lỗi, không trùng.")
-    public ProductResponse confirm(@Parameter(example = "1") @PathVariable Long id, @Valid @RequestBody ConfirmImageRequest request) {
+    @Operation(
+            summary = "Bước 3: xác nhận ảnh đã upload, gắn vào sản phẩm",
+            description =
+                    "App kiểm tra object trên S3 (có thật, đúng loại, đúng cỡ) rồi lưu URL. Gọi lại với cùng key: không lỗi, không trùng.")
+    public ProductResponse confirm(
+            @Parameter(example = "1") @PathVariable Long id, @Valid @RequestBody ConfirmImageRequest request) {
         return service.confirm(id, request.key());
     }
 }

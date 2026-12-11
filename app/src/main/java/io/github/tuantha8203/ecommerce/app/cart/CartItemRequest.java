@@ -6,6 +6,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "Thêm sản phẩm vào giỏ (cộng dồn nếu đã có)")
-public record CartItemRequest(@Schema(example = "12") @NotNull Long productId,
-                              @Schema(example = "2") @NotNull @Min(1) @Max(99) Integer quantity) {
-}
+public record CartItemRequest(
+        @Schema(example = "12") @NotNull Long productId,
+        @Schema(example = "2") @NotNull @Min(1) @Max(99) Integer quantity) {}

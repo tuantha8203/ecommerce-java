@@ -9,7 +9,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -43,10 +42,16 @@ public class PaymentEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected PaymentEntity() {
-    }
+    protected PaymentEntity() {}
 
-    PaymentEntity(Long orderId, String method, BigDecimal amount, String currency, PaymentStatus status, String providerRef, Instant createdAt) {
+    PaymentEntity(
+            Long orderId,
+            String method,
+            BigDecimal amount,
+            String currency,
+            PaymentStatus status,
+            String providerRef,
+            Instant createdAt) {
         this.orderId = orderId;
         this.method = method;
         this.amount = amount;

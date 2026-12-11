@@ -21,7 +21,18 @@ class OpenApiDocsTest {
     @Test
     @DisplayName("/v3/api-docs mô tả đủ endpoint, status code và ràng buộc")
     void apiDocsDescribeProductEndpoints() throws Exception {
-        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andExpect(jsonPath("$.info.title").value("Ecommerce Java API")).andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['201']").exists()).andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['400']").exists()).andExpect(jsonPath("$.paths['/api/v1/products/{id}'].get.responses['404']").exists()).andExpect(jsonPath("$.paths['/api/v1/products/{id}'].delete.responses['204']").exists()).andExpect(jsonPath("$.components.schemas.ProductRequest.required", hasItems("sku", "name", "price")));
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Ecommerce Java API"))
+                .andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['201']")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['400']")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/v1/products/{id}'].get.responses['404']")
+                        .exists())
+                .andExpect(jsonPath("$.paths['/api/v1/products/{id}'].delete.responses['204']")
+                        .exists())
+                .andExpect(jsonPath("$.components.schemas.ProductRequest.required", hasItems("sku", "name", "price")));
     }
 
     @Test

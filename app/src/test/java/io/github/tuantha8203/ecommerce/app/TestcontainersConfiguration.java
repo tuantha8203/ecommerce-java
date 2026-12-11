@@ -62,7 +62,10 @@ public class TestcontainersConfiguration {
 
     @Bean
     LocalStackContainer localStackContainer() {
-        return new LocalStackContainer(LOCALSTACK_IMAGE).withEnv("LOCALSTACK_AUTH_TOKEN", LocalStackAuthToken.read()).withEnv("SERVICES", "s3").withEnv("S3_SKIP_SIGNATURE_VALIDATION", "0");
+        return new LocalStackContainer(LOCALSTACK_IMAGE)
+                .withEnv("LOCALSTACK_AUTH_TOKEN", LocalStackAuthToken.read())
+                .withEnv("SERVICES", "s3")
+                .withEnv("S3_SKIP_SIGNATURE_VALIDATION", "0");
     }
 
     /**
@@ -71,7 +74,13 @@ public class TestcontainersConfiguration {
     @Bean
     DynamicPropertyRegistrar storageProperties(LocalStackContainer localStack) {
         localStack.start(); // đã chạy thì không làm gì
-        try (S3Client s3 = S3Client.builder().endpointOverride(localStack.getEndpoint()).region(Region.of(localStack.getRegion())).credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(localStack.getAccessKey(), localStack.getSecretKey()))).forcePathStyle(true).build()) {
+        try (S3Client s3 = S3Client.builder()
+                .endpointOverride(localStack.getEndpoint())
+                .region(Region.of(localStack.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(localStack.getAccessKey(), localStack.getSecretKey())))
+                .forcePathStyle(true)
+                .build()) {
             s3.createBucket(request -> request.bucket(BUCKET));
         }
         return registry -> {

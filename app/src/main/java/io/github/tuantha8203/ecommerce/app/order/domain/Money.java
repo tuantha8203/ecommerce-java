@@ -24,7 +24,8 @@ public record Money(BigDecimal amount, Currency currency) {
         try {
             amount = amount.setScale(currency.getDefaultFractionDigits(), RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException("%s không có phần lẻ như %s".formatted(currency.getCurrencyCode(), amount.toPlainString()), e);
+            throw new IllegalArgumentException(
+                    "%s không có phần lẻ như %s".formatted(currency.getCurrencyCode(), amount.toPlainString()), e);
         }
     }
 
@@ -62,7 +63,8 @@ public record Money(BigDecimal amount, Currency currency) {
      * percent% của số tiền, làm tròn XUỐNG tới đơn vị nhỏ nhất của tiền tệ (giảm giá không bao giờ vượt quá %).
      */
     public Money percent(int percent) {
-        BigDecimal value = amount.multiply(BigDecimal.valueOf(percent)).divide(BigDecimal.valueOf(100), currency.getDefaultFractionDigits(), RoundingMode.DOWN);
+        BigDecimal value = amount.multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), currency.getDefaultFractionDigits(), RoundingMode.DOWN);
         return new Money(value, currency);
     }
 

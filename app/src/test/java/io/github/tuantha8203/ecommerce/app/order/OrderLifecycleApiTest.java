@@ -14,7 +14,6 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +24,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,7 +57,7 @@ class OrderLifecycleApiTest {
     JdbcClient jdbc;
 
     String email;
-    Long tracked;   // có khai báo tồn kho: 10 cái
+    Long tracked; // có khai báo tồn kho: 10 cái
     Long untracked; // không quản lý kho: không có khoá dòng nào, tranh chấp chỉ còn ở bảng orders
 
     @BeforeEach
@@ -69,15 +67,25 @@ class OrderLifecycleApiTest {
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
         tracked = insertProduct("LT-" + suffix.toUpperCase(), category);
         untracked = insertProduct("LU-" + suffix.toUpperCase(), category);
-        jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)").param("id", tracked).update();
+        jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)")
+                .param("id", tracked)
+                .update();
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("delete from order_items where product_id in (:ids)").param("ids", List.of(tracked, untracked)).update();
-        jdbc.sql("delete from orders where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from stock_items where product_id = :id").param("id", tracked).update();
+        jdbc.sql("delete from order_items where product_id in (:ids)")
+                .param("ids", List.of(tracked, untracked))
+                .update();
+        jdbc.sql("delete from orders where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_audit_log where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from stock_items where product_id = :id")
+                .param("id", tracked)
+                .update();
         products.deleteAllById(List.of(tracked, untracked));
     }
 
@@ -87,12 +95,19 @@ class OrderLifecycleApiTest {
         Long id = createOrder(tracked, 2);
         assertStock(8, 2);
 
-        transition(id, "pay").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAID"));
-        transition(id, "ship").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SHIPPED"));
+        transition(id, "pay")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+        transition(id, "ship")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SHIPPED"));
         assertStock(8, 0);
-        transition(id, "deliver").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DELIVERED"));
+        transition(id, "deliver")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
 
-        mockMvc.perform(get("/api/v1/orders/{id}", id)).andExpect(jsonPath("$.status").value("DELIVERED"));
+        mockMvc.perform(get("/api/v1/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
     }
 
     @Test
@@ -100,7 +115,9 @@ class OrderLifecycleApiTest {
     void cancellingPendingOrderReleasesStock() throws Exception {
         Long id = createOrder(tracked, 2);
 
-        transition(id, "cancel").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        transition(id, "cancel")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         assertStock(10, 0);
     }
@@ -111,7 +128,9 @@ class OrderLifecycleApiTest {
         Long id = createOrder(tracked, 3);
         transition(id, "pay").andExpect(status().isOk());
 
-        transition(id, "cancel").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        transition(id, "cancel")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         assertStock(10, 0);
     }
@@ -121,14 +140,19 @@ class OrderLifecycleApiTest {
     void illegalTransitionsAreRejected() throws Exception {
         Long id = createOrder(tracked, 1);
 
-        transition(id, "ship").andExpect(status().isConflict()).andExpect(jsonPath("$.title").value("Không thể chuyển trạng thái đơn hàng")).andExpect(jsonPath("$.detail").value("Đơn #%d đang ở trạng thái PENDING, không thể chuyển sang SHIPPED".formatted(id)));
+        transition(id, "ship")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Không thể chuyển trạng thái đơn hàng"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Đơn #%d đang ở trạng thái PENDING, không thể chuyển sang SHIPPED".formatted(id)));
         transition(id, "deliver").andExpect(status().isConflict());
         transition(id, "pay").andExpect(status().isOk());
         transition(id, "pay").andExpect(status().isConflict());
         transition(id, "ship").andExpect(status().isOk());
         transition(id, "cancel").andExpect(status().isConflict()); // đã giao đi: không huỷ được
 
-        mockMvc.perform(get("/api/v1/orders/{id}", id)).andExpect(jsonPath("$.status").value("SHIPPED"));
+        mockMvc.perform(get("/api/v1/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("SHIPPED"));
         assertStock(9, 0);
     }
 
@@ -158,7 +182,10 @@ class OrderLifecycleApiTest {
         assertThat(statuses).filteredOn(s -> s == 200).hasSize(1);
         assertThat(statuses).filteredOn(s -> s == 409).hasSize(9);
 
-        Map<String, Object> row = jdbc.sql("select status, version from orders where id = :id").param("id", id).query().singleRow();
+        Map<String, Object> row = jdbc.sql("select status, version from orders where id = :id")
+                .param("id", id)
+                .query()
+                .singleRow();
         assertThat(row.get("status")).isIn("CANCELLED", "SHIPPED");
         assertThat(row).containsEntry("version", 2L); // tạo (0) → pay (1) → đúng MỘT bước nữa (2)
     }
@@ -170,11 +197,28 @@ class OrderLifecycleApiTest {
     }
 
     private Long insertProduct(String sku, CategoryDocument category) {
-        return products.insert(new ProductDocument(sequences.next("products"), sku, "SP " + sku, null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        return products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        sku,
+                        "SP " + sku,
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     private Long createOrder(Long productId, int quantity) throws Exception {
-        String body = mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]}".formatted(email, productId, quantity))).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING")).andReturn().getResponse().getContentAsString();
+        String body = mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]}"
+                                .formatted(email, productId, quantity)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
@@ -183,7 +227,10 @@ class OrderLifecycleApiTest {
     }
 
     private void assertStock(int available, int reserved) {
-        Map<String, Object> stock = jdbc.sql("select available, reserved from stock_items where product_id = :id").param("id", tracked).query().singleRow();
+        Map<String, Object> stock = jdbc.sql("select available, reserved from stock_items where product_id = :id")
+                .param("id", tracked)
+                .query()
+                .singleRow();
         assertThat(stock).containsEntry("available", available).containsEntry("reserved", reserved);
     }
 }

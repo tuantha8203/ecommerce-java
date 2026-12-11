@@ -20,14 +20,12 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ReviewDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ReviewDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -78,7 +76,8 @@ class ProductFacetsTest {
     @BeforeEach
     void createCatalog() {
         suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        CategoryDocument category = categories.save(new CategoryDocument(sequences.next("categories"), "fc-" + suffix.toLowerCase(), "Facet test"));
+        CategoryDocument category = categories.save(
+                new CategoryDocument(sequences.next("categories"), "fc-" + suffix.toLowerCase(), "Facet test"));
         categoryId = category.id();
 
         Long p1 = product(category, 1, "A", "50000");
@@ -108,7 +107,21 @@ class ProductFacetsTest {
     void facetsMatchHandComputedNumbers() throws Exception {
         rebuildRatings();
 
-        mockMvc.perform(get("/api/v1/products/facets").param("categoryId", categoryId.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(6)).andExpect(jsonPath("$.categories[0].id").value(categoryId)).andExpect(jsonPath("$.categories[0].count").value(6)).andExpect(jsonPath("$.brands[?(@.brand == 'A')].count").value(contains(2))).andExpect(jsonPath("$.brands[?(@.brand == 'B')].count").value(contains(2))).andExpect(jsonPath("$.brands[?(@.brand == 'C')].count").value(contains(1))).andExpect(jsonPath("$.brands[?(@.brand == '(không rõ)')].count").value(contains(1))).andExpect(jsonPath("$.priceRanges[*].from").value(contains(0, 100000, 500000, 1000000, 5000000))).andExpect(jsonPath("$.priceRanges[*].count").value(contains(1, 2, 1, 1, 1))).andExpect(jsonPath("$.priceRanges[4].to").value(nullValue())).andExpect(jsonPath("$.rating.reviewCount").value(6)).andExpect(jsonPath("$.rating.average").value(3.33));
+        mockMvc.perform(get("/api/v1/products/facets").param("categoryId", categoryId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(6))
+                .andExpect(jsonPath("$.categories[0].id").value(categoryId))
+                .andExpect(jsonPath("$.categories[0].count").value(6))
+                .andExpect(jsonPath("$.brands[?(@.brand == 'A')].count").value(contains(2)))
+                .andExpect(jsonPath("$.brands[?(@.brand == 'B')].count").value(contains(2)))
+                .andExpect(jsonPath("$.brands[?(@.brand == 'C')].count").value(contains(1)))
+                .andExpect(
+                        jsonPath("$.brands[?(@.brand == '(không rõ)')].count").value(contains(1)))
+                .andExpect(jsonPath("$.priceRanges[*].from").value(contains(0, 100000, 500000, 1000000, 5000000)))
+                .andExpect(jsonPath("$.priceRanges[*].count").value(contains(1, 2, 1, 1, 1)))
+                .andExpect(jsonPath("$.priceRanges[4].to").value(nullValue()))
+                .andExpect(jsonPath("$.rating.reviewCount").value(6))
+                .andExpect(jsonPath("$.rating.average").value(3.33));
     }
 
     @Test
@@ -116,7 +129,14 @@ class ProductFacetsTest {
     void facetsRespectFilters() throws Exception {
         rebuildRatings();
 
-        mockMvc.perform(get("/api/v1/products/facets").param("categoryId", categoryId.toString()).param("minPrice", "100000")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(5)).andExpect(jsonPath("$.priceRanges[*].count").value(contains(0, 2, 1, 1, 1))).andExpect(jsonPath("$.rating.reviewCount").value(5)).andExpect(jsonPath("$.rating.average").value(3.0));
+        mockMvc.perform(get("/api/v1/products/facets")
+                        .param("categoryId", categoryId.toString())
+                        .param("minPrice", "100000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(5))
+                .andExpect(jsonPath("$.priceRanges[*].count").value(contains(0, 2, 1, 1, 1)))
+                .andExpect(jsonPath("$.rating.reviewCount").value(5))
+                .andExpect(jsonPath("$.rating.average").value(3.0));
     }
 
     @Test
@@ -127,17 +147,36 @@ class ProductFacetsTest {
                 {"sku":"FC-%s-3","name":"San pham 3 moi","price":650000,"categoryId":%d,"brand":"B"}
                 """.formatted(suffix, categoryId);
 
-        mockMvc.perform(put("/api/v1/products/" + p3).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/products/" + p3)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/v1/products/" + p3)).andExpect(jsonPath("$.price").value(650000)).andExpect(jsonPath("$.rating.count").value(3)).andExpect(jsonPath("$.rating.average").value(3.0));
+        mockMvc.perform(get("/api/v1/products/" + p3))
+                .andExpect(jsonPath("$.price").value(650000))
+                .andExpect(jsonPath("$.rating.count").value(3))
+                .andExpect(jsonPath("$.rating.average").value(3.0));
     }
 
     private void rebuildRatings() throws Exception {
-        mockMvc.perform(post("/api/v1/admin/catalog/rating-summaries/rebuild")).andExpect(status().isOk()).andExpect(jsonPath("$.productsWithRating").value(greaterThanOrEqualTo(3)));
+        mockMvc.perform(post("/api/v1/admin/catalog/rating-summaries/rebuild"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productsWithRating").value(greaterThanOrEqualTo(3)));
     }
 
     private Long product(CategoryDocument category, int index, String brand, String price) {
-        Long id = products.insert(new ProductDocument(sequences.next("products"), "FC-" + suffix + "-" + index, "San pham " + index, null, new BigDecimal(price), CategoryRef.of(category), Map.of(), Instant.now(), brand, null)).id();
+        Long id = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "FC-" + suffix + "-" + index,
+                        "San pham " + index,
+                        null,
+                        new BigDecimal(price),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now(),
+                        brand,
+                        null))
+                .id();
         productIds.add(id);
         return id;
     }

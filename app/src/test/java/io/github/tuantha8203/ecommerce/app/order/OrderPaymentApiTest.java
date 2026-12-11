@@ -15,13 +15,11 @@ import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,22 +60,41 @@ class OrderPaymentApiTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "pay-" + suffix + "@example.com";
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "PAY-" + suffix.toUpperCase(), "Hang pay", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "PAY-" + suffix.toUpperCase(),
+                        "Hang pay",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("delete from payments where order_id in (select id from orders where customer_email = :email)").param("email", email).update();
-        jdbc.sql("delete from order_items where product_id = :id").param("id", productId).update();
-        jdbc.sql("delete from orders where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
+        jdbc.sql("delete from payments where order_id in (select id from orders where customer_email = :email)")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_items where product_id = :id")
+                .param("id", productId)
+                .update();
+        jdbc.sql("delete from orders where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_audit_log where customer_email = :email")
+                .param("email", email)
+                .update();
         products.deleteById(productId);
     }
 
     @Test
     @DisplayName("danh sách phương thức lấy từ các strategy đang có")
     void listsPaymentMethods() throws Exception {
-        mockMvc.perform(get("/api/v1/payment-methods")).andExpect(status().isOk()).andExpect(jsonPath("$[*].code", hasItems("COD", "FAKE_CARD")));
+        mockMvc.perform(get("/api/v1/payment-methods"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].code", hasItems("COD", "FAKE_CARD")));
     }
 
     @Test
@@ -85,7 +102,11 @@ class OrderPaymentApiTest {
     void cardPaymentCapturesAndMarksPaid() throws Exception {
         Long id = createOrder(3, null);
 
-        pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk()).andExpect(jsonPath("$.order.status").value("PAID")).andExpect(jsonPath("$.payment.status").value("CAPTURED")).andExpect(jsonPath("$.payment.method").value("FAKE_CARD"));
+        pay(id, "FAKE_CARD", "tok_ok")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.order.status").value("PAID"))
+                .andExpect(jsonPath("$.payment.status").value("CAPTURED"))
+                .andExpect(jsonPath("$.payment.method").value("FAKE_CARD"));
 
         assertThat(paymentsOf(id)).singleElement().satisfies(row -> {
             assertThat(row).containsEntry("status", "CAPTURED");
@@ -98,7 +119,10 @@ class OrderPaymentApiTest {
     void cashOnDeliveryIsPendingCollection() throws Exception {
         Long id = createOrder(1, null);
 
-        pay(id, "COD", null).andExpect(status().isOk()).andExpect(jsonPath("$.order.status").value("PAID")).andExpect(jsonPath("$.payment.status").value("PENDING_COLLECTION"));
+        pay(id, "COD", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.order.status").value("PAID"))
+                .andExpect(jsonPath("$.payment.status").value("PENDING_COLLECTION"));
     }
 
     @Test
@@ -106,8 +130,12 @@ class OrderPaymentApiTest {
     void declinedCardKeepsOrderPendingButRecordsAttempt() throws Exception {
         Long id = createOrder(1, null);
 
-        pay(id, "FAKE_CARD", "tok_declined").andExpect(status().is(402)).andExpect(jsonPath("$.title").value("Thanh toán bị từ chối")).andExpect(jsonPath("$.paymentId").isNumber());
-        mockMvc.perform(get("/api/v1/orders/{id}", id)).andExpect(jsonPath("$.status").value("PENDING"));
+        pay(id, "FAKE_CARD", "tok_declined")
+                .andExpect(status().is(402))
+                .andExpect(jsonPath("$.title").value("Thanh toán bị từ chối"))
+                .andExpect(jsonPath("$.paymentId").isNumber());
+        mockMvc.perform(get("/api/v1/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("PENDING"));
         assertThat(paymentsOf(id)).extracting(row -> row.get("status")).containsExactly("DECLINED");
 
         pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk());
@@ -119,7 +147,9 @@ class OrderPaymentApiTest {
     void unknownMethodIsRejected() throws Exception {
         Long id = createOrder(1, null);
 
-        pay(id, "BITCOIN", null).andExpect(status().is(422)).andExpect(jsonPath("$.title").value("Phương thức thanh toán không hợp lệ"));
+        pay(id, "BITCOIN", null)
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.title").value("Phương thức thanh toán không hợp lệ"));
 
         assertThat(paymentsOf(id)).isEmpty();
     }
@@ -138,7 +168,17 @@ class OrderPaymentApiTest {
     @Test
     @DisplayName("SALE10: đơn 300.000 giảm 30.000, thẻ bị trừ đúng 270.000")
     void promotionDiscountIsWhatGetsCharged() throws Exception {
-        String body = mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(orderJson(3, "sale10"))).andExpect(status().isCreated()).andExpect(jsonPath("$.subtotal").value(300000)).andExpect(jsonPath("$.discount").value(30000)).andExpect(jsonPath("$.total").value(270000)).andExpect(jsonPath("$.promoCode").value("SALE10")).andReturn().getResponse().getContentAsString();
+        String body = mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson(3, "sale10")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.subtotal").value(300000))
+                .andExpect(jsonPath("$.discount").value(30000))
+                .andExpect(jsonPath("$.total").value(270000))
+                .andExpect(jsonPath("$.promoCode").value("SALE10"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
 
         pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk());
@@ -149,28 +189,52 @@ class OrderPaymentApiTest {
     @Test
     @DisplayName("mã không tồn tại hoặc đơn không đủ điều kiện: 422, không tạo đơn")
     void invalidPromotionsAreRejected() throws Exception {
-        mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(orderJson(1, "KHONGCO"))).andExpect(status().is(422)).andExpect(jsonPath("$.title").value("Mã khuyến mãi không hợp lệ"));
-        mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(orderJson(2, "GIAM50K"))).andExpect(status().is(422)).andExpect(jsonPath("$.title").value("Vi phạm quy tắc nghiệp vụ"));
+        mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson(1, "KHONGCO")))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.title").value("Mã khuyến mãi không hợp lệ"));
+        mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson(2, "GIAM50K")))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.title").value("Vi phạm quy tắc nghiệp vụ"));
 
-        assertThat(jdbc.sql("select count(*) from orders where customer_email = :email").param("email", email).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from orders where customer_email = :email")
+                        .param("email", email)
+                        .query(Long.class)
+                        .single())
+                .isZero();
     }
 
     private Long createOrder(int quantity, String promoCode) throws Exception {
-        String body = mockMvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(orderJson(quantity, promoCode))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String body = mockMvc.perform(post("/api/v1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson(quantity, promoCode)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
     private String orderJson(int quantity, String promoCode) {
         String promo = promoCode == null ? "" : ",\"promoCode\":\"%s\"".formatted(promoCode);
-        return "{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]%s}".formatted(email, productId, quantity, promo);
+        return "{\"customerEmail\":\"%s\",\"items\":[{\"productId\":%d,\"quantity\":%d}]%s}"
+                .formatted(email, productId, quantity, promo);
     }
 
     private ResultActions pay(Long orderId, String method, String token) throws Exception {
         String tokenJson = token == null ? "" : ",\"token\":\"%s\"".formatted(token);
-        return mockMvc.perform(post("/api/v1/orders/{id}/payments", orderId).contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"%s\"%s}".formatted(method, tokenJson)));
+        return mockMvc.perform(post("/api/v1/orders/{id}/payments", orderId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"method\":\"%s\"%s}".formatted(method, tokenJson)));
     }
 
     private List<Map<String, Object>> paymentsOf(Long orderId) {
-        return jdbc.sql("select status, amount from payments where order_id = :id order by id").param("id", orderId).query().listOfRows();
+        return jdbc.sql("select status, amount from payments where order_id = :id order by id")
+                .param("id", orderId)
+                .query()
+                .listOfRows();
     }
 }

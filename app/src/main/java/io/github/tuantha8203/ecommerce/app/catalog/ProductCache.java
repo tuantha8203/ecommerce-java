@@ -2,11 +2,9 @@ package io.github.tuantha8203.ecommerce.app.catalog;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class ProductCache {
 
-    static final String KEY_PREFIX = "catalog:product:v2:"; // P34: ProductResponse có thêm images → đổi version, bỏ qua cache cũ
+    static final String KEY_PREFIX =
+            "catalog:product:v2:"; // P34: ProductResponse có thêm images → đổi version, bỏ qua cache cũ
     static final String METRIC = "catalog.product.cache.gets";
 
     private static final Logger log = LoggerFactory.getLogger(ProductCache.class);
@@ -34,7 +33,11 @@ class ProductCache {
     private final Counter misses;
     private final Counter errors;
 
-    ProductCache(StringRedisTemplate redis, JsonMapper json, MeterRegistry meters, @Value("${catalog.cache.product-ttl:10m}") Duration ttl) {
+    ProductCache(
+            StringRedisTemplate redis,
+            JsonMapper json,
+            MeterRegistry meters,
+            @Value("${catalog.cache.product-ttl:10m}") Duration ttl) {
         this.redis = redis;
         this.json = json;
         this.ttl = ttl;
@@ -104,6 +107,9 @@ class ProductCache {
     }
 
     private static Counter counter(MeterRegistry meters, String result) {
-        return Counter.builder(METRIC).description("Số lần đọc cache chi tiết sản phẩm, theo kết quả").tag("result", result).register(meters);
+        return Counter.builder(METRIC)
+                .description("Số lần đọc cache chi tiết sản phẩm, theo kết quả")
+                .tag("result", result)
+                .register(meters);
     }
 }

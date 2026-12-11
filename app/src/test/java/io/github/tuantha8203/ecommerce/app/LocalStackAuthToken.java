@@ -15,8 +15,7 @@ final class LocalStackAuthToken {
 
     private static final String NAME = "LOCALSTACK_AUTH_TOKEN";
 
-    private LocalStackAuthToken() {
-    }
+    private LocalStackAuthToken() {}
 
     static String read() {
         String fromEnv = System.getenv(NAME);
@@ -30,7 +29,9 @@ final class LocalStackAuthToken {
                 return token.get();
             }
         }
-        throw new IllegalStateException("Thiếu " + NAME + ": điền vào .env ở thư mục gốc repo (xem .env.example) hoặc export biến môi trường. KHÔNG commit token.");
+        throw new IllegalStateException(
+                "Thiếu " + NAME
+                        + ": điền vào .env ở thư mục gốc repo (xem .env.example) hoặc export biến môi trường. KHÔNG commit token.");
     }
 
     private static Optional<String> fromDotEnv(Path file) {
@@ -38,7 +39,12 @@ final class LocalStackAuthToken {
             return Optional.empty();
         }
         try {
-            return Files.readAllLines(file).stream().map(String::trim).filter(line -> line.startsWith(NAME + "=")).map(line -> line.substring(NAME.length() + 1).trim().replaceAll("^[\"']|[\"']$", "")).filter(value -> !value.isEmpty()).findFirst();
+            return Files.readAllLines(file).stream()
+                    .map(String::trim)
+                    .filter(line -> line.startsWith(NAME + "="))
+                    .map(line -> line.substring(NAME.length() + 1).trim().replaceAll("^[\"']|[\"']$", ""))
+                    .filter(value -> !value.isEmpty())
+                    .findFirst();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

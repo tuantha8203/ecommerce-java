@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.Currency;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +47,7 @@ class MoneyTest {
     @Test
     @DisplayName("không cộng được hai tiền tệ khác nhau")
     void differentCurrenciesCannotBeAdded() {
-        assertThatThrownBy(() -> Money.vnd(1).plus(Money.of(BigDecimal.ONE, USD))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.vnd(1).plus(Money.of(BigDecimal.ONE, USD)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

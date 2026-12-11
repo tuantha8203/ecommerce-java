@@ -9,10 +9,8 @@ import com.mongodb.client.model.UpdateOneModel;
 import com.mongodb.client.model.Updates;
 import com.mongodb.client.model.WriteModel;
 import io.github.tuantha8203.ecommerce.app.catalog.mongo.SearchText;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import org.bson.Document;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Service;
@@ -41,13 +39,23 @@ public class SearchFieldsService {
         long modified = 0;
         long lastId = 0;
         while (true) {
-            List<Document> batch = products.find(Filters.gt("_id", lastId)).projection(Projections.include("name", "description")).sort(Sorts.ascending("_id")).limit(BATCH_SIZE).into(new ArrayList<>());
+            List<Document> batch = products.find(Filters.gt("_id", lastId))
+                    .projection(Projections.include("name", "description"))
+                    .sort(Sorts.ascending("_id"))
+                    .limit(BATCH_SIZE)
+                    .into(new ArrayList<>());
             if (batch.isEmpty()) {
                 return modified;
             }
             List<WriteModel<Document>> writes = new ArrayList<>(batch.size());
             for (Document product : batch) {
-                writes.add(new UpdateOneModel<>(Filters.eq("_id", product.get("_id")), Updates.combine(Updates.set("search.name", SearchText.normalize(product.getString("name"))), Updates.set("search.description", SearchText.normalize(product.getString("description"))))));
+                writes.add(new UpdateOneModel<>(
+                        Filters.eq("_id", product.get("_id")),
+                        Updates.combine(
+                                Updates.set("search.name", SearchText.normalize(product.getString("name"))),
+                                Updates.set(
+                                        "search.description",
+                                        SearchText.normalize(product.getString("description"))))));
             }
             BulkWriteResult result = products.bulkWrite(writes);
             modified += result.getModifiedCount();

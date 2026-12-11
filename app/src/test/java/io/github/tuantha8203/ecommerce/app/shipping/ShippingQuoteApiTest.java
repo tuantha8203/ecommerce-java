@@ -22,12 +22,20 @@ class ShippingQuoteApiTest {
     @Test
     @DisplayName("song song: đủ 3 hãng, SLOW_POST bị TIMEOUT, cả request dưới 1 giây")
     void parallelQuotesAllCarriers() throws Exception {
-        mockMvc.perform(get("/api/v1/shipping/quotes").param("weightGrams", "1200")).andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("PARALLEL")).andExpect(jsonPath("$.quotes.length()").value(3)).andExpect(jsonPath("$.quotes[?(@.carrier == 'SLOW_POST')].status").value(hasItem("TIMEOUT"))).andExpect(jsonPath("$.cheapest.carrier").value("ECO_SHIP")).andExpect(jsonPath("$.elapsedMs").value(lessThan(1_000)));
+        mockMvc.perform(get("/api/v1/shipping/quotes").param("weightGrams", "1200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("PARALLEL"))
+                .andExpect(jsonPath("$.quotes.length()").value(3))
+                .andExpect(
+                        jsonPath("$.quotes[?(@.carrier == 'SLOW_POST')].status").value(hasItem("TIMEOUT")))
+                .andExpect(jsonPath("$.cheapest.carrier").value("ECO_SHIP"))
+                .andExpect(jsonPath("$.elapsedMs").value(lessThan(1_000)));
     }
 
     @Test
     @DisplayName("khối lượng không hợp lệ: 400")
     void invalidWeightIsRejected() throws Exception {
-        mockMvc.perform(get("/api/v1/shipping/quotes").param("weightGrams", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/shipping/quotes").param("weightGrams", "0"))
+                .andExpect(status().isBadRequest());
     }
 }

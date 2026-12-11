@@ -15,13 +15,11 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderU
 import io.github.tuantha8203.ecommerce.app.order.domain.Money;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import io.github.tuantha8203.ecommerce.app.shared.error.ResourceNotFoundException;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,35 +60,57 @@ class OrderTransactionTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         email = "tx-" + suffix.toLowerCase() + "@example.com";
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(sequences.next("products"), "TX-" + suffix, "Ao test", null, new BigDecimal("100000"), CategoryRef.of(category), Map.of(), Instant.now())).id();
+        productId = products.insert(new ProductDocument(
+                        sequences.next("products"),
+                        "TX-" + suffix,
+                        "Ao test",
+                        null,
+                        new BigDecimal("100000"),
+                        CategoryRef.of(category),
+                        Map.of(),
+                        Instant.now()))
+                .id();
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("delete from order_items where product_id = :productId").param("productId", productId).update();
-        jdbc.sql("delete from orders where customer_email = :email").param("email", email).update();
-        jdbc.sql("delete from order_audit_log where customer_email = :email").param("email", email).update();
+        jdbc.sql("delete from order_items where product_id = :productId")
+                .param("productId", productId)
+                .update();
+        jdbc.sql("delete from orders where customer_email = :email")
+                .param("email", email)
+                .update();
+        jdbc.sql("delete from order_audit_log where customer_email = :email")
+                .param("email", email)
+                .update();
         products.deleteById(productId);
     }
 
     @Test
     @DisplayName("đơn hợp lệ: 1 dòng orders, đủ order_items, tổng tiền đúng trong database")
     void validOrderIsCommitted() {
-        Order order = placeOrder.placeOrder(command(new PlaceOrderCommand.Line(productId, 2), new PlaceOrderCommand.Line(productId, 1)));
+        Order order = placeOrder.placeOrder(
+                command(new PlaceOrderCommand.Line(productId, 2), new PlaceOrderCommand.Line(productId, 1)));
 
         assertThat(order.total()).isEqualTo(Money.vnd(300_000));
         assertThat(countOrders()).isEqualTo(1);
         assertThat(countItems()).isEqualTo(2);
-        BigDecimal totalInDatabase = jdbc.sql("select total_amount from orders where id = :id").param("id", order.id()).query(BigDecimal.class).single();
+        BigDecimal totalInDatabase = jdbc.sql("select total_amount from orders where id = :id")
+                .param("id", order.id())
+                .query(BigDecimal.class)
+                .single();
         assertThat(totalInDatabase).isEqualByComparingTo("300000");
     }
 
     @Test
     @DisplayName("dòng thứ 2 lỗi: không còn orders hay order_items nào")
     void failureMidwayLeavesNothing() {
-        PlaceOrderCommand command = command(new PlaceOrderCommand.Line(productId, 1), new PlaceOrderCommand.Line(MISSING_PRODUCT_ID, 1));
+        PlaceOrderCommand command =
+                command(new PlaceOrderCommand.Line(productId, 1), new PlaceOrderCommand.Line(MISSING_PRODUCT_ID, 1));
 
-        assertThatThrownBy(() -> placeOrder.placeOrder(command)).isInstanceOf(ResourceNotFoundException.class).hasMessageContaining(String.valueOf(MISSING_PRODUCT_ID));
+        assertThatThrownBy(() -> placeOrder.placeOrder(command))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining(String.valueOf(MISSING_PRODUCT_ID));
 
         assertThat(countOrders()).isZero();
         assertThat(countItems()).isZero();
@@ -104,7 +124,11 @@ class OrderTransactionTest {
         assertThatThrownBy(() -> placeOrder.placeOrder(command)).isInstanceOf(ResourceNotFoundException.class);
 
         assertThat(countOrders()).isZero();
-        assertThat(jdbc.sql("select count(*) from order_audit_log where customer_email = :email").param("email", email).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from order_audit_log where customer_email = :email")
+                        .param("email", email)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
     }
 
     private PlaceOrderCommand command(PlaceOrderCommand.Line... lines) {
@@ -112,10 +136,16 @@ class OrderTransactionTest {
     }
 
     private long countOrders() {
-        return jdbc.sql("select count(*) from orders where customer_email = :email").param("email", email).query(Long.class).single();
+        return jdbc.sql("select count(*) from orders where customer_email = :email")
+                .param("email", email)
+                .query(Long.class)
+                .single();
     }
 
     private long countItems() {
-        return jdbc.sql("select count(*) from order_items where product_id = :productId").param("productId", productId).query(Long.class).single();
+        return jdbc.sql("select count(*) from order_items where product_id = :productId")
+                .param("productId", productId)
+                .query(Long.class)
+                .single();
     }
 }
