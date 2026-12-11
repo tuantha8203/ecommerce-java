@@ -36,6 +36,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- P36: app là OAuth2 resource server, nhận JWT. Tên mới từ Boot 4 (tên cũ spring-boot-starter-oauth2-resource-server đã deprecated) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
         <!-- P35: filter chain, authentication, authorization -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

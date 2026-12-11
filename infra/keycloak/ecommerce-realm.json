@@ -1,0 +1,82 @@
+{
+  "realm": "ecommerce",
+  "enabled": true,
+  "displayName": "Ecommerce Java (dev)",
+  "accessTokenLifespan": 60,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Quản trị: sản phẩm, tồn kho, vòng đời đơn"
+      },
+      {
+        "name": "CUSTOMER",
+        "description": "Khách hàng: đặt và xem đơn"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ecommerce-cli",
+      "name": "Ecommerce CLI (dev: curl, Postman)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "audience: ecommerce-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ecommerce-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@ecommerce.local",
+      "emailVerified": true,
+      "firstName": "Quan",
+      "lastName": "Tri",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${APP_ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN",
+        "CUSTOMER"
+      ]
+    },
+    {
+      "username": "customer",
+      "email": "customer@ecommerce.local",
+      "emailVerified": true,
+      "firstName": "Khach",
+      "lastName": "Hang",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${APP_CUSTOMER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    }
+  ]
+}

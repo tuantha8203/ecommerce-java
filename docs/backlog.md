@@ -9,3 +9,5 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
   Hướng: upload vào tiền tố `tmp/` có lifecycle rule tự xoá sau 1 ngày, bước xác nhận copy sang tiền tố chính thức (cùng lúc với P79/P84).
 - [ ] **Lost update giữa PUT sản phẩm và $push ảnh** (gặp ở P34): `ProductService.update` đọc–sửa–save cả document,
   có thể ghi đè ảnh vừa được xác nhận cùng lúc. Hướng: PUT chỉ `$set` các trường nó quản lý.
+- [ ] **`/.well-known/oauth-protected-resource`** (gặp ở P36): Spring Security quảng bá metadata của resource server (RFC 9728)
+  trong `WWW-Authenticate`, nhưng luật mặc định `anyRequest().hasRole("ADMIN")` có thể chặn endpoint này. Kiểm tra, nếu cần thì `permitAll`.
