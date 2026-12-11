@@ -1,3 +1,8 @@
+server:
+  # P42: đứng sau gateway. Tomcat (RemoteIpValve) đọc X-Forwarded-Host/Port/Proto để dựng URL (vd. header Location)
+  # theo địa chỉ client gọi (:8000). "native" chỉ tin header khi request đến từ IP nội bộ.
+  forward-headers-strategy: native
+
 spring:
   application:
     name: ecommerce-java
