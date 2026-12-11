@@ -7,16 +7,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import io.github.tuantha8203.ecommerce.app.TestJwts;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,13 +37,7 @@ class CartOwnershipTest {
     WebApplicationContext context;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     StringRedisTemplate redis;
@@ -69,22 +57,13 @@ class CartOwnershipTest {
         aliceName = "p38-alice-" + suffix;
         bobName = "p38-bob-" + suffix;
         guestCartId = UUID.randomUUID().toString();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "P38-" + suffix.toUpperCase(),
-                        "Ao P38",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(categories.findBySlug("ao").orElseThrow()),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("P38-" + suffix.toUpperCase(), "Ao P38", new BigDecimal("100000"));
     }
 
     @AfterEach
     void cleanUp() {
         redis.delete(java.util.List.of(userKey(aliceName), userKey(bobName), CartRepository.key("g:" + guestCartId)));
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

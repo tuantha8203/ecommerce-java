@@ -7,19 +7,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -52,13 +45,7 @@ class OrderIdempotencyTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -70,17 +57,7 @@ class OrderIdempotencyTest {
     void createProductWithStock() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "idem-" + suffix + "@example.com";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "IDEM-" + suffix.toUpperCase(),
-                        "Hang idem",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("IDEM-" + suffix.toUpperCase(), "Hang idem", new BigDecimal("100000"));
         jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)")
                 .param("id", productId)
                 .update();
@@ -100,7 +77,7 @@ class OrderIdempotencyTest {
         jdbc.sql("delete from stock_items where product_id = :id")
                 .param("id", productId)
                 .update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

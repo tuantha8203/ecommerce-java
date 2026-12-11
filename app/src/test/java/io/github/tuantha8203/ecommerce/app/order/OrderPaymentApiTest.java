@@ -8,15 +8,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -41,13 +35,7 @@ class OrderPaymentApiTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -59,17 +47,7 @@ class OrderPaymentApiTest {
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "pay-" + suffix + "@example.com";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "PAY-" + suffix.toUpperCase(),
-                        "Hang pay",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("PAY-" + suffix.toUpperCase(), "Hang pay", new BigDecimal("100000"));
     }
 
     @AfterEach
@@ -86,7 +64,7 @@ class OrderPaymentApiTest {
         jdbc.sql("delete from order_audit_log where customer_email = :email")
                 .param("email", email)
                 .update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

@@ -7,16 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,13 +33,7 @@ class OrderRulesApiTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -58,17 +45,7 @@ class OrderRulesApiTest {
     void createProduct() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         email = "rule-" + suffix.toLowerCase() + "@example.com";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "RULE-" + suffix,
-                        "Hang dat",
-                        null,
-                        PRICE,
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("RULE-" + suffix, "Hang dat", PRICE);
     }
 
     @AfterEach
@@ -82,7 +59,7 @@ class OrderRulesApiTest {
         jdbc.sql("delete from order_audit_log where customer_email = :email")
                 .param("email", email)
                 .update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

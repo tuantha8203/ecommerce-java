@@ -5,16 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,13 +27,7 @@ class InventoryAdminApiTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -50,17 +37,7 @@ class InventoryAdminApiTest {
     @BeforeEach
     void createProduct() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "INV-" + suffix,
-                        "Hang kho",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("INV-" + suffix, "Hang kho", new BigDecimal("100000"));
     }
 
     @AfterEach
@@ -68,7 +45,7 @@ class InventoryAdminApiTest {
         jdbc.sql("delete from stock_items where product_id = :id")
                 .param("id", productId)
                 .update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

@@ -7,8 +7,8 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderCom
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
-import io.github.tuantha8203.ecommerce.app.shared.web.ApiProblem;
-import io.github.tuantha8203.ecommerce.app.shared.web.ApiValidationProblem;
+import io.github.tuantha8203.ecommerce.common.web.ApiProblem;
+import io.github.tuantha8203.ecommerce.common.web.ApiValidationProblem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;

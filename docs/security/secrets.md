@@ -2,12 +2,22 @@
 
 ## Secret sống ở đâu
 
-| Môi trường        | Nơi giữ secret             | Ghi chú                                                                     |
-|-------------------|----------------------------|-----------------------------------------------------------------------------|
-| Dev (máy cá nhân) | `.env` ở gốc repo          | Trong `.gitignore`. App đọc qua `spring.config.import`, compose đọc tự động |
-| Test              | Không có secret thật       | Testcontainers tự sinh; placeholder dùng giá trị `test-only`                |
-| CI (P73)          | GitHub Actions secrets     | Ví dụ `LOCALSTACK_AUTH_TOKEN`                                               |
-| AWS (P85)         | Secrets Manager + IAM role | Pod không chứa access key nào                                               |
+| Môi trường        | Nơi giữ secret             | Ghi chú                                                                                                |
+|-------------------|----------------------------|--------------------------------------------------------------------------------------------------------|
+| Dev (máy cá nhân) | `.env` ở gốc repo          | Trong `.gitignore`. Mọi service đọc qua `spring.config.import` (chạy từ gốc repo), compose đọc tự động |
+| Test              | Không có secret thật       | Testcontainers tự sinh; placeholder dùng giá trị `test-only`                                           |
+| CI (P73)          | GitHub Actions secrets     | Ví dụ `LOCALSTACK_AUTH_TOKEN`                                                                          |
+| AWS (P85)         | Secrets Manager + IAM role | Pod không chứa access key nào                                                                          |
+
+## Secret của từng service (P40)
+
+| Service         | Biến bắt buộc (`RequiredSecrets.KEYS`)                                                            |
+|-----------------|---------------------------------------------------------------------------------------------------|
+| app (monolith)  | `POSTGRES_PASSWORD`, `REDIS_PASSWORD`                                                             |
+| catalog-service | `CATALOG_MONGO_PASSWORD` (user `catalog`, chỉ có quyền trên database `catalog`), `REDIS_PASSWORD` |
+
+`MONGO_PASSWORD` là mật khẩu user root của container MongoDB: chỉ dùng để quản trị (tạo user, chuyển dữ liệu), **không
+service nào dùng**. Mỗi service một user, một database: database-per-service được thực thi bằng quyền.
 
 - `application.yaml`, `docker-compose.yaml`, file realm Keycloak chỉ chứa **tên biến** (`${VAR}`), không có giá trị mặc
   định cho mật khẩu.
@@ -24,6 +34,8 @@
 1. `cp .env.example .env`, điền các token cá nhân (`LOCALSTACK_AUTH_TOKEN`…).
 2. Cài gitleaks (≥ 8.30): tải từ GitHub Releases, **kiểm tra checksum**, đặt vào `~/.local/bin`.
 3. Bật hook: `git config core.hooksPath .githooks`.
+4. Volume MongoDB tạo trước P40: chạy `infra/mongo/init-catalog.js` một lần để tạo user `catalog` (lệnh trong ADR-0004 /
+   learn note P40).
 
 ## Hook pre-commit
 
@@ -34,8 +46,9 @@
 ## Thêm một secret mới
 
 1. Thêm tên biến vào `.env.example` (giá trị dev, hoặc để trống nếu là token cá nhân) và `.env` của bạn.
-2. Dùng `${TEN_BIEN}` trong `application.yaml`, **không** kèm giá trị mặc định.
-3. Thêm tên biến vào `RequiredSecrets.KEYS`, và thêm giá trị `test-only` vào `IntegrationTest`.
+2. Dùng `${TEN_BIEN}` trong `application.yaml` của service cần nó, **không** kèm giá trị mặc định.
+3. Thêm tên biến vào `RequiredSecrets.KEYS` **của service đó**, và thêm giá trị `test-only` vào `IntegrationTest` của
+   nó.
 
 ## Khi một secret bị lộ (đã commit, đã push, đã dán vào chat/log)
 

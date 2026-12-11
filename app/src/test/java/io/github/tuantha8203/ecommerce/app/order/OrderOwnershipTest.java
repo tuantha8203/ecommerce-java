@@ -9,17 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import io.github.tuantha8203.ecommerce.app.TestJwts;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.order.adapter.in.web.OrderController;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,13 +42,7 @@ class OrderOwnershipTest {
     WebApplicationContext context;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -79,16 +67,7 @@ class OrderOwnershipTest {
         aliceEmail = "p37-alice-" + suffix + "@ecommerce.local";
         bob = TestJwts.token("p37-bob-" + suffix, "CUSTOMER").build();
         bobEmail = "p37-bob-" + suffix + "@ecommerce.local";
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "P37-" + suffix.toUpperCase(),
-                        "Ao P37",
-                        null,
-                        new BigDecimal("150000"),
-                        CategoryRef.of(categories.findBySlug("ao").orElseThrow()),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("P37-" + suffix.toUpperCase(), "Ao P37", new BigDecimal("150000"));
     }
 
     @AfterEach
@@ -96,7 +75,7 @@ class OrderOwnershipTest {
         jdbc.sql("delete from order_items where order_id in (select id from orders where customer_email like 'p37-%')")
                 .update();
         jdbc.sql("delete from orders where customer_email like 'p37-%'").update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

@@ -5,15 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -46,13 +40,7 @@ class OrderStockConcurrencyTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -64,17 +52,7 @@ class OrderStockConcurrencyTest {
     void createProductWithStock() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toLowerCase();
         emailPrefix = "stock-" + suffix + "-";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productId = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "STK-" + suffix.toUpperCase(),
-                        "Hang hiem",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productId = catalog.add("STK-" + suffix.toUpperCase(), "Hang hiem", new BigDecimal("100000"));
         jdbc.sql("insert into stock_items (product_id, available) values (:id, :available)")
                 .param("id", productId)
                 .param("available", STOCK)
@@ -96,7 +74,7 @@ class OrderStockConcurrencyTest {
         jdbc.sql("delete from stock_items where product_id = :id")
                 .param("id", productId)
                 .update();
-        products.deleteById(productId);
+        catalog.remove(productId);
     }
 
     @Test

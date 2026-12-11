@@ -2,22 +2,15 @@ package io.github.tuantha8203.ecommerce.app.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.FindOrdersUseCase;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
 import io.github.tuantha8203.ecommerce.app.order.domain.Order;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -45,13 +38,7 @@ class OrderQueryCountTest {
     FindOrdersUseCase findOrders;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     EntityManagerFactory entityManagerFactory;
@@ -67,27 +54,8 @@ class OrderQueryCountTest {
     void createOrders() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         email = "n1-" + suffix.toLowerCase() + "@example.com";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        productA = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "NA-" + suffix,
-                        "A",
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
-        productB = products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        "NB-" + suffix,
-                        "B",
-                        null,
-                        new BigDecimal("50000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+        productA = catalog.add("NA-" + suffix, "A", new BigDecimal("100000"));
+        productB = catalog.add("NB-" + suffix, "B", new BigDecimal("50000"));
 
         for (int i = 0; i < ORDERS; i++) {
             placeOrder.placeOrder(new PlaceOrderCommand(
@@ -106,7 +74,7 @@ class OrderQueryCountTest {
         jdbc.sql("delete from order_audit_log where customer_email = :email")
                 .param("email", email)
                 .update();
-        products.deleteAllById(List.of(productA, productB));
+        catalog.removeAll(List.of(productA, productB));
     }
 
     @Test

@@ -1,0 +1,2 @@
+io.github.tuantha8203.ecommerce.common.web.ProblemDetailsAutoConfiguration
+io.github.tuantha8203.ecommerce.common.security.ProblemResponsesAutoConfiguration

@@ -12,5 +12,45 @@
 
     <artifactId>common</artifactId>
     <name>Ecommerce Java :: Common</name>
-    <description>Tiện ích dùng chung cho các module</description>
+    <description>Hạ tầng dùng chung cho mọi service: Problem Details, lỗi chung, role Keycloak. KHÔNG chứa nghiệp vụ.
+    </description>
+
+    <dependencies>
+        <!-- @AutoConfiguration: app thêm jar này vào là tự có GlobalExceptionHandler, ProblemResponses -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+
+        <!-- optional: chỉ cần để BIÊN DỊCH common. Mỗi service tự khai báo các starter này (đã có sẵn),
+             common không áp phiên bản hay kéo thêm thư viện vào service nào -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <!-- DataIntegrityViolationException (org.springframework.dao) -->
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <!-- @Schema trên ApiProblem cho tài liệu OpenAPI -->
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

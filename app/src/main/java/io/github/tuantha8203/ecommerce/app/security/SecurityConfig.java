@@ -1,5 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.security;
 
+import io.github.tuantha8203.ecommerce.common.security.KeycloakRealmRoles;
+import io.github.tuantha8203.ecommerce.common.security.ProblemResponses;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +26,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * Authentication = "bạn là ai": access token JWT do Keycloak ký (P36) → thiếu/sai/hết hạn: 401.
  * Authorization  = "bạn được làm gì": luật URL (P35) + @PreAuthorize (P37) → không đủ quyền: 403.
  * P38: CORS theo danh sách origin, CSP/Referrer-Policy/Permissions-Policy, và chuỗi filter RIÊNG cho Swagger UI.
+ * P40: /api/v1/products/** và /api/v1/admin/catalog/** đã sang catalog-service (luật nằm ở đó).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity // P37: @PreAuthorize trên controller/service
@@ -74,12 +77,6 @@ class SecurityConfig {
                         // 2. Quản trị
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/products/**")
-                        .hasRole("ADMIN") // gồm cả ảnh (P34)
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/products/**")
-                        .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**")
-                        .hasRole("ADMIN")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/orders/*/pay",
@@ -90,11 +87,7 @@ class SecurityConfig {
                         .requestMatchers("/api/v1/orders/**")
                         .authenticated()
                         // 4. Công khai
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/products/**",
-                                "/api/v1/payment-methods",
-                                "/api/v1/shipping/quotes")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payment-methods", "/api/v1/shipping/quotes")
                         .permitAll()
                         .requestMatchers("/api/v1/cart/**")
                         .permitAll() // giỏ dùng được cả khi chưa đăng nhập; chủ giỏ do CartController quyết định
@@ -146,9 +139,6 @@ class SecurityConfig {
      * (mặc định là "sub", một UUID khó đọc trong log).
      */
     static JwtAuthenticationConverter keycloakJwtConverter() {
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(KeycloakRealmRoles::fromJwt);
-        converter.setPrincipalClaimName("preferred_username");
-        return converter;
+        return KeycloakRealmRoles.jwtAuthenticationConverter(); // P40: logic ở common, dùng chung với catalog-service
     }
 }

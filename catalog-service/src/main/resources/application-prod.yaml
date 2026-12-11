@@ -1,0 +1,6 @@
+# Production: không công khai tài liệu API (giống monolith)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

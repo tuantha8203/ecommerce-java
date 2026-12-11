@@ -20,20 +20,7 @@
         <!-- Không nằm trong BOM của Spring Boot nên phải tự ghi version. 7.x hỗ trợ Spring 7 / Boot 4 -->
         <shedlock.version>7.10.1</shedlock.version>
         <!-- AWS SDK for Java v2: các module cùng version, quản lý bằng BOM -->
-        <aws-sdk.version>2.48.4</aws-sdk.version>
     </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>software.amazon.awssdk</groupId>
-                <artifactId>bom</artifactId>
-                <version>${aws-sdk.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <dependencies>
         <!-- P36: app là OAuth2 resource server, nhận JWT. Tên mới từ Boot 4 (tên cũ spring-boot-starter-oauth2-resource-server đã deprecated) -->
@@ -53,16 +40,7 @@
             <scope>test</scope>
         </dependency>
         <!-- P34: S3 client + presigner. Version lấy từ BOM ở trên -->
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>s3</artifactId>
-        </dependency>
         <!-- LocalStack cho integration test. Version do BOM Testcontainers của Spring Boot quản lý -->
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-localstack</artifactId>
-            <scope>test</scope>
-        </dependency>
         <!-- Annotation @ApplicationModule trong package-info.java: chỉ là annotation, không kéo theo runtime -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>
@@ -153,17 +131,6 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-mongodb</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-mongodb</artifactId>
             <scope>test</scope>
         </dependency>
 
