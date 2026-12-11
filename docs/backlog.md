@@ -14,3 +14,6 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
 - [ ] **Hai kiểu thân 403** (gặp ở P37): 403 từ filter (`ProblemResponses`) có `"type":"about:blank"` và key theo thứ tự cố định;
   403 từ controller (`ProblemDetail` của Spring + Jackson 3) không có `type`, key theo bảng chữ cái. Thống nhất một khung.
 - [ ] **Audit "ADMIN đặt hộ"** (gặp ở P37): đơn chỉ lưu khách (`customerEmail`), không lưu ai đặt hộ (`Requester.name`). Cần `created_by` hoặc log nghiệp vụ.
+- [ ] **Email trong URL** (ZAP P38, "Sensitive Information in URL"): `GET /orders?customerEmail=` (chỉ ADMIN) đưa email vào log truy cập/proxy. Đổi sang tra theo id khách hoặc POST tìm kiếm.
+- [ ] **Gộp giỏ khách vào giỏ người dùng khi đăng nhập** (spec: "giỏ còn nguyên khi đăng nhập lại"): `cart:g:{uuid}` → `cart:u:{sub}`, cộng dồn có giới hạn, trong Lua.
+- [ ] **ZAP quét chủ động có xác thực** (P38 chỉ quét thụ động, ẩn danh): chạy trong CI ở P73 với token Keycloak của user test.

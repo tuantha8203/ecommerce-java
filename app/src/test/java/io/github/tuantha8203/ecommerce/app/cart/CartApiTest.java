@@ -46,7 +46,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @DisplayName("Giỏ hàng trên Redis")
 class CartApiTest {
 
-    private static final String HEADER = CartController.CUSTOMER_HEADER;
+    private static final String HEADER = CartController.GUEST_CART_HEADER;
 
     @Autowired
     MockMvc mockMvc;
@@ -70,7 +70,7 @@ class CartApiTest {
     @BeforeEach
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        customer = "cart-" + suffix.toLowerCase();
+        customer = UUID.randomUUID().toString();
         CategoryDocument category = categories.findBySlug("ao").orElseThrow();
         shirt = insertProduct("CS-" + suffix, "200000", category);
         jeans = insertProduct("CJ-" + suffix, "150000", category);
@@ -79,7 +79,7 @@ class CartApiTest {
     @AfterEach
     void cleanUp() {
         products.deleteAllById(List.of(shirt, jeans));
-        redis.delete(CartRepository.key(customer));
+        redis.delete(CartRepository.key("g:" + customer));
     }
 
     @Test
@@ -134,10 +134,10 @@ class CartApiTest {
     }
 
     @Test
-    @DisplayName("thiếu hoặc sai X-Customer-Id: 400")
+    @DisplayName("thiếu hoặc sai X-Cart-Id: 400")
     void customerIdIsRequired() throws Exception {
         mockMvc.perform(get("/api/v1/cart")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/cart").header(HEADER, "a*b")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Mã khách hàng không hợp lệ"));
+        mockMvc.perform(get("/api/v1/cart").header(HEADER, "a*b")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.title").value("Mã giỏ hàng không hợp lệ"));
     }
 
     @Test
@@ -205,6 +205,6 @@ class CartApiTest {
     }
 
     private String key() {
-        return CartRepository.key(customer);
+        return CartRepository.key("g:" + customer);
     }
 }

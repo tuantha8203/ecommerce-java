@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Lỗi riêng của giỏ hàng. Thiếu header, JSON sai, 404… vẫn do GlobalExceptionHandler xử lý.
+ * Lỗi riêng của giỏ hàng. JSON sai, 404… vẫn do GlobalExceptionHandler xử lý.
  */
 @RestControllerAdvice(assignableTypes = CartController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -23,9 +23,9 @@ class CartExceptionHandler {
         return problem(422, "Vượt giới hạn giỏ hàng", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(InvalidCustomerIdException.class)
-    ProblemDetail invalidCustomer(InvalidCustomerIdException ex, HttpServletRequest request) {
-        return problem(400, "Mã khách hàng không hợp lệ", ex.getMessage(), request);
+    @ExceptionHandler(InvalidCartIdException.class)
+    ProblemDetail invalidCartId(InvalidCartIdException ex, HttpServletRequest request) {
+        return problem(400, "Mã giỏ hàng không hợp lệ", ex.getMessage(), request);
     }
 
     private static ProblemDetail problem(int status, String title, String detail, HttpServletRequest request) {

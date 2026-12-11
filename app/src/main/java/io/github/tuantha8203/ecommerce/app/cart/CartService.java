@@ -17,9 +17,10 @@ import org.springframework.stereotype.Service;
 class CartService {
 
     /**
-     * Mã khách hàng đi thẳng vào tên key Redis: chỉ cho ký tự an toàn (không ':', '*', khoảng trắng…).
+     * Chủ giỏ do CartController dựng ("u:" + sub hoặc "g:" + UUID). Kiểm tra lại ở đây (phòng thủ nhiều lớp):
+     * chuỗi đi thẳng vào tên key Redis, nên không bao giờ được chứa '*', khoảng trắng hay ký tự lạ.
      */
-    private static final Pattern CUSTOMER_ID = Pattern.compile("[A-Za-z0-9._@-]{1,64}");
+    private static final Pattern OWNER = Pattern.compile("[ug]:[A-Za-z0-9-]{1,64}");
 
     private static final Logger log = LoggerFactory.getLogger(CartService.class);
 
@@ -85,8 +86,8 @@ class CartService {
     }
 
     private static void requireValid(String customerId) {
-        if (customerId == null || !CUSTOMER_ID.matcher(customerId).matches()) {
-            throw new InvalidCustomerIdException();
+        if (customerId == null || !OWNER.matcher(customerId).matches()) {
+            throw new InvalidCartIdException();
         }
     }
 
