@@ -2,10 +2,11 @@ spring:
   application:
     name: ecommerce-java
   datasource:
+    # P39: mật khẩu KHÔNG có giá trị mặc định. Lấy từ .env (spring.config.import) hoặc biến môi trường; thiếu → không khởi động.
     # Giá trị mặc định khớp với .env.example. Đặt biến môi trường cùng tên để đổi.
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:ecommerce}
     username: ${POSTGRES_USER:ecommerce}
-    password: ${POSTGRES_PASSWORD:ecommerce_dev_pw}
+    password: ${POSTGRES_PASSWORD}
     hikari:
       # Không bao giờ chờ khoá mãi mãi: quá 5 giây thì PostgreSQL báo lỗi 55P03 → thử lại hoặc trả lỗi rõ ràng
       connection-init-sql: "SET lock_timeout = '5s'"
@@ -23,7 +24,7 @@ spring:
       hibernate.order_updates: true
   mongodb:
     # Boot 4: spring.mongodb.* (trước đây spring.data.mongodb.*). authSource=admin vì user root được tạo trong database admin.
-    uri: mongodb://${MONGO_USERNAME:ecommerce}:${MONGO_PASSWORD:ecommerce_dev_pw}@localhost:${MONGO_PORT:27017}/ecommerce?authSource=admin
+    uri: mongodb://${MONGO_USERNAME:ecommerce}:${MONGO_PASSWORD}@localhost:${MONGO_PORT:27017}/ecommerce?authSource=admin
   data:
     mongodb:
       representation:
@@ -32,7 +33,7 @@ spring:
     redis:
       host: localhost
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:ecommerce_dev_pw}
+      password: ${REDIS_PASSWORD}
       # Redis chậm hoặc sập: bỏ qua cache sau 500 ms thay vì treo request 60 giây (mặc định của Lettuce)
       timeout: 500ms
       connect-timeout: 500ms
