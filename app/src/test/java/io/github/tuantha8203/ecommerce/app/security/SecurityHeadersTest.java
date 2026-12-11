@@ -71,7 +71,7 @@ class SecurityHeadersTest {
     @Test
     @DisplayName("preflight từ origin lạ: 403, không có Access-Control-Allow-Origin")
     void preflightFromUnknownOriginIsRejected() throws Exception {
-        mvc.perform(options("/api/v1/products")
+        mvc.perform(options("/api/v1/payment-methods")
                         .header(HttpHeaders.ORIGIN, EVIL)
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isForbidden())
@@ -81,6 +81,7 @@ class SecurityHeadersTest {
     @Test
     @DisplayName("request thật mang Origin lạ: 403 (trình duyệt sẽ không cho JavaScript của trang đó đọc kết quả)")
     void crossOriginRequestFromUnknownOriginIsRejected() throws Exception {
-        mvc.perform(get("/api/v1/products").header(HttpHeaders.ORIGIN, EVIL)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/payment-methods").header(HttpHeaders.ORIGIN, EVIL))
+                .andExpect(status().isForbidden());
     }
 }

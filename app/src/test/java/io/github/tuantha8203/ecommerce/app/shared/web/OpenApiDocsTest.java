@@ -1,6 +1,5 @@
 package io.github.tuantha8203.ecommerce.app.shared.web;
 
-import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,20 +18,14 @@ class OpenApiDocsTest {
     MockMvc mockMvc;
 
     @Test
-    @DisplayName("/v3/api-docs mô tả đủ endpoint, status code và ràng buộc")
-    void apiDocsDescribeProductEndpoints() throws Exception {
+    @DisplayName("/v3/api-docs của monolith: có orders, KHÔNG còn products (P40: đã sang catalog-service)")
+    void apiDocsDescribeMonolithEndpoints() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Ecommerce Java API"))
-                .andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['201']")
-                        .exists())
-                .andExpect(jsonPath("$.paths['/api/v1/products'].post.responses['400']")
-                        .exists())
-                .andExpect(jsonPath("$.paths['/api/v1/products/{id}'].get.responses['404']")
-                        .exists())
-                .andExpect(jsonPath("$.paths['/api/v1/products/{id}'].delete.responses['204']")
-                        .exists())
-                .andExpect(jsonPath("$.components.schemas.ProductRequest.required", hasItems("sku", "name", "price")));
+                .andExpect(jsonPath("$.paths['/api/v1/orders'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/products']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/products/{id}']").doesNotExist());
     }
 
     @Test

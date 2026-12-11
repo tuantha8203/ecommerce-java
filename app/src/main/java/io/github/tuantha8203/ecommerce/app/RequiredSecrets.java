@@ -15,7 +15,7 @@ import org.springframework.util.StringUtils;
  */
 public final class RequiredSecrets implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
-    static final List<String> KEYS = List.of("POSTGRES_PASSWORD", "MONGO_PASSWORD", "REDIS_PASSWORD");
+    static final List<String> KEYS = List.of("POSTGRES_PASSWORD", "REDIS_PASSWORD");
 
     @Override
     public void initialize(ConfigurableApplicationContext context) {

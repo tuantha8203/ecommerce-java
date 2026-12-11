@@ -22,22 +22,15 @@ spring:
       hibernate.query.fail_on_pagination_over_collection_fetch: true
       # UPDATE theo thứ tự khoá chính: hai transaction luôn khoá các dòng theo cùng thứ tự → không deadlock
       hibernate.order_updates: true
-  mongodb:
-    # Boot 4: spring.mongodb.* (trước đây spring.data.mongodb.*). authSource=admin vì user root được tạo trong database admin.
-    uri: mongodb://${MONGO_USERNAME:ecommerce}:${MONGO_PASSWORD}@localhost:${MONGO_PORT:27017}/ecommerce?authSource=admin
   data:
-    mongodb:
-      representation:
-        # Lưu BigDecimal dạng Decimal128 (số), không phải chuỗi: so sánh khoảng giá mới đúng
-        big-decimal: decimal128
     redis:
       host: localhost
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
-      # Redis chậm hoặc sập: bỏ qua cache sau 500 ms thay vì treo request 60 giây (mặc định của Lettuce)
+      # Redis chậm hoặc sập: bỏ qua sau 500 ms thay vì treo request 60 giây (mặc định của Lettuce)
       timeout: 500ms
       connect-timeout: 500ms
-      # Chỉ dùng Redis làm cache, không có Redis repository. Tắt để Spring Data không dò repository của JPA/Mongo.
+      # Chỉ dùng Redis qua template (giỏ hàng), không có Redis repository. Tắt để Spring Data không dò repository của JPA.
       repositories:
         enabled: false
   config:
@@ -61,14 +54,8 @@ app:
     allowed-origins: http://localhost:3000
 
 catalog:
-  cache:
-    # Lưới an toàn cho thay đổi không đi qua API (job tính điểm đánh giá, sửa tay trong mongosh…)
-    product-ttl: 10m
-  images:
-    max-size: 5MB
-    max-per-product: 10
-    # Presigned URL hết hạn sau bấy lâu: đủ để upload, đủ ngắn để URL lộ ra cũng nhanh vô dụng
-    upload-url-ttl: 5m
+  # P40: sản phẩm nằm ở catalog-service (Strangler Fig). Monolith tra cứu qua HTTP, KHÔNG đọc database của catalog.
+  base-url: http://localhost:${CATALOG_PORT:8081}
 
 cart:
   # Gia hạn ở mỗi lần ghi (sliding): giỏ không ai đụng tới trong 30 ngày thì Redis tự xoá
@@ -96,23 +83,11 @@ shipping:
   # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
   quote-timeout: 500ms
 
-storage:
-  s3:
-    # LocalStack (P34). AWS thật (P84): bỏ endpoint, access-key, secret-key (credentials từ IAM role, P85)
-    endpoint: http://localhost:${LOCALSTACK_PORT:4566}
-    region: us-east-1
-    bucket: ecommerce-product-images
-    # LocalStack chấp nhận mọi key. Đây KHÔNG phải secret.
-    access-key: test
-    secret-key: test
-    # URL để HIỂN THỊ ảnh. P84 đổi thành domain CloudFront.
-    public-base-url: http://localhost:${LOCALSTACK_PORT:4566}/ecommerce-product-images
-
 management:
   endpoints:
     web:
       exposure:
-        # Chỉ mở những gì cần: health và metrics (để đo hit ratio). P57+ sẽ làm observability đầy đủ.
+        # Chỉ mở những gì cần: health và metrics. P57+ sẽ làm observability đầy đủ.
         include: health,metrics
 
 springdoc:

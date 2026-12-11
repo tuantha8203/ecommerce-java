@@ -8,19 +8,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -50,13 +43,7 @@ class CartApiTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     StringRedisTemplate redis;
@@ -69,14 +56,13 @@ class CartApiTest {
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         customer = UUID.randomUUID().toString();
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        shirt = insertProduct("CS-" + suffix, "200000", category);
-        jeans = insertProduct("CJ-" + suffix, "150000", category);
+        shirt = insertProduct("CS-" + suffix, "200000");
+        jeans = insertProduct("CJ-" + suffix, "150000");
     }
 
     @AfterEach
     void cleanUp() {
-        products.deleteAllById(List.of(shirt, jeans));
+        catalog.removeAll(List.of(shirt, jeans));
         redis.delete(CartRepository.key("g:" + customer));
     }
 
@@ -210,17 +196,8 @@ class CartApiTest {
         view().andExpect(jsonPath("$.items[0].quantity").value(95));
     }
 
-    private Long insertProduct(String sku, String price, CategoryDocument category) {
-        return products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        sku,
-                        "SP " + sku,
-                        null,
-                        new BigDecimal(price),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+    private Long insertProduct(String sku, String price) {
+        return catalog.add(sku, "SP " + sku, new BigDecimal(price));
     }
 
     private ResultActions add(Long productId, int quantity) throws Exception {

@@ -7,15 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryDocumentRepository;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.CategoryRef;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.MongoSequenceGenerator;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocument;
-import io.github.tuantha8203.ecommerce.app.catalog.mongo.ProductDocumentRepository;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,13 +39,7 @@ class OrderLifecycleApiTest {
     MockMvc mockMvc;
 
     @Autowired
-    ProductDocumentRepository products;
-
-    @Autowired
-    CategoryDocumentRepository categories;
-
-    @Autowired
-    MongoSequenceGenerator sequences;
+    InMemoryProductLookup catalog;
 
     @Autowired
     JdbcClient jdbc;
@@ -64,9 +52,8 @@ class OrderLifecycleApiTest {
     void setUp() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         email = "life-" + suffix + "@example.com";
-        CategoryDocument category = categories.findBySlug("ao").orElseThrow();
-        tracked = insertProduct("LT-" + suffix.toUpperCase(), category);
-        untracked = insertProduct("LU-" + suffix.toUpperCase(), category);
+        tracked = insertProduct("LT-" + suffix.toUpperCase());
+        untracked = insertProduct("LU-" + suffix.toUpperCase());
         jdbc.sql("insert into stock_items (product_id, available) values (:id, 10)")
                 .param("id", tracked)
                 .update();
@@ -86,7 +73,7 @@ class OrderLifecycleApiTest {
         jdbc.sql("delete from stock_items where product_id = :id")
                 .param("id", tracked)
                 .update();
-        products.deleteAllById(List.of(tracked, untracked));
+        catalog.removeAll(List.of(tracked, untracked));
     }
 
     @Test
@@ -196,17 +183,8 @@ class OrderLifecycleApiTest {
         transition(999_999_999L, "pay").andExpect(status().isNotFound());
     }
 
-    private Long insertProduct(String sku, CategoryDocument category) {
-        return products.insert(new ProductDocument(
-                        sequences.next("products"),
-                        sku,
-                        "SP " + sku,
-                        null,
-                        new BigDecimal("100000"),
-                        CategoryRef.of(category),
-                        Map.of(),
-                        Instant.now()))
-                .id();
+    private Long insertProduct(String sku) {
+        return catalog.add(sku, "SP " + sku, new BigDecimal("100000"));
     }
 
     private Long createOrder(Long productId, int quantity) throws Exception {

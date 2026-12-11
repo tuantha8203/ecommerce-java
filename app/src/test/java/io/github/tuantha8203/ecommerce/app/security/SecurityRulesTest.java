@@ -51,11 +51,6 @@ class SecurityRulesTest {
     static Stream<Endpoint> adminEndpoints() {
         return Stream.of(
                 new Endpoint("GET", "/api/v1/admin/inventory/999999"),
-                new Endpoint("POST", "/api/v1/admin/catalog/search-fields/rebuild"),
-                new Endpoint("POST", "/api/v1/products"),
-                new Endpoint("PUT", "/api/v1/products/999999"),
-                new Endpoint("DELETE", "/api/v1/products/999999"),
-                new Endpoint("POST", "/api/v1/products/999999/images/upload-url"),
                 new Endpoint("POST", "/api/v1/orders/999999/pay"),
                 new Endpoint("POST", "/api/v1/orders/999999/ship"),
                 new Endpoint("POST", "/api/v1/orders/999999/deliver"),
@@ -73,9 +68,6 @@ class SecurityRulesTest {
 
     static Stream<Endpoint> publicEndpoints() {
         return Stream.of(
-                new Endpoint("GET", "/api/v1/products"),
-                new Endpoint("GET", "/api/v1/products/999999"),
-                new Endpoint("GET", "/api/v1/products/search?q=ao"),
                 new Endpoint("GET", "/api/v1/payment-methods"),
                 new Endpoint("GET", "/api/v1/shipping/quotes?weightGrams=1000"),
                 new Endpoint("GET", "/api/v1/cart"),
