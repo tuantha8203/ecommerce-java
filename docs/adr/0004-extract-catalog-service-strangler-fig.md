@@ -43,6 +43,8 @@ Từ Phase 5, mỗi bounded context sẽ thành một service riêng. Catalog đ
 - Lời gọi trong tiến trình thành lời gọi mạng trên đường đi của giỏ hàng và đặt hàng: chậm hơn và có thể lỗi.
   Đo được: tắt catalog-service → `GET /api/v1/cart` trả 500. Chưa có timeout → **P41** (timeout), **P48** (circuit
   breaker).
+  *Cập nhật P41:* đã có timeout (connect 1s, read 2s). Catalog tắt → 503 `UNREACHABLE` ngay; catalog treo → 503
+  `TIMEOUT` sau ~2s, không còn treo. Vẫn chưa có retry hay circuit breaker → **P48**.
 - Client phải biết hai địa chỉ (:8080, :8081) → **P42** (gateway).
 - Đổi field trong `ProductSummary` ở một bên làm vỡ bên kia mà không test nào phát hiện → **P50** (contract test).
 - Database `ecommerce` của MongoDB vẫn còn bản copy dữ liệu catalog cũ, không ai đọc → xoá sau khi ổn định (backlog).
