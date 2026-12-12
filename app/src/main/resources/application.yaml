@@ -61,7 +61,25 @@ spring:
         connect-timeout: 1s
         # P41: response phải tới trong 2s (catalog đặt mục tiêu p95 < 200 ms, nên 2s là rất rộng)
         read-timeout: 2s
-
+  # P44: Kafka. Key = orderId (chuỗi), value = JSON (chuỗi): app tự chuyển JSON bằng Jackson,
+  # bên nhận không cần biết class Java của bên gửi (như hai service tách rời).
+  kafka:
+    bootstrap-servers: localhost:${KAFKA_PORT:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Broker chỉ báo "đã nhận" khi mọi replica đồng bộ đã ghi; idempotence: retry không tạo bản ghi trùng
+      acks: all
+      properties:
+        enable.idempotence: true
+        # Kafka sập: send() chờ metadata của broker tối đa 2 giây (mặc định 60 giây) rồi ném lỗi.
+        # Publisher chạy trên thread của request HTTP, nên đây là thời gian tối đa đặt hàng có thể bị chậm thêm.
+        max.block.ms: 2000
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Consumer group MỚI chưa có offset nào: đọc từ đầu topic thay vì chỉ nhận message đến sau
+      auto-offset-reset: earliest
 app:
   cors:
     # Origin (scheme + host + port) của frontend được gọi API từ trình duyệt. Nhiều origin: phân tách bằng dấu phẩy. KHÔNG dùng "*".
