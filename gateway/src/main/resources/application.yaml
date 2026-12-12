@@ -5,6 +5,16 @@ server:
 spring:
   application:
     name: gateway
+  # P43: Redis giữ các "xô token" của rate limiter. db2 riêng cho gateway (monolith dùng db0, catalog-service db1)
+  data:
+    redis:
+      host: localhost
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: 2
+      # Như monolith: Redis chậm/sập thì bỏ sau 500 ms, không treo request
+      timeout: 500ms
+      connect-timeout: 500ms
   security:
     oauth2:
       resourceserver:
@@ -22,6 +32,19 @@ spring:
           # Hiện không có proxy nào đứng trước (client gọi thẳng :8000) → '^$' không khớp IP nào = không tin ai:
           # header X-Forwarded do client tự gửi lên bị bỏ, chỉ dùng header gateway tự tạo. P67 (Ingress) sẽ đổi giá trị này.
           trusted-proxies: '^$'
+          # P43: token bucket trên Redis, áp cho MỌI route. Mỗi key (user hoặc IP) có một xô:
+          # - replenishRate: số token được nạp lại mỗi giây (tốc độ trung bình cho phép)
+          # - burstCapacity: sức chứa của xô (số request dồn dập tối đa trong một khoảnh khắc)
+          # - requestedTokens: mỗi request lấy bao nhiêu token
+          # Hết token → 429 Too Many Requests, request không tới service phía sau.
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+                # Bean ở RateLimitConfig. "#{@tên}" là SpEL: lấy bean theo tên
+                key-resolver: "#{@userOrIpKeyResolver}"
           # Duyệt route THEO THỨ TỰ, route đầu tiên khớp thì thắng: route chặn phải đứng trước route catalog
           routes:
             # API nội bộ (monolith gọi catalog). Client bên ngoài không được thấy: trả 404 ngay tại cổng
