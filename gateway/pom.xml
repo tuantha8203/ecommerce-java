@@ -21,6 +21,14 @@
 
     <dependencies>
         <!--
+            P43: RequestRateLimiter + RedisRateLimiter cần Redis REACTIVE (Lettuce, non-blocking).
+            Mỗi request chạy một Lua script trên Redis để lấy token khỏi "xô": nguyên tử, đúng kể cả khi chạy nhiều gateway.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+        <!--
             Gateway bản WebFlux (Netty, non-blocking). Version do BOM Spring Cloud quản lý.
             KHÔNG phụ thuộc module common: common kéo Spring MVC (servlet) vào classpath,
             có cả MVC lẫn WebFlux thì Boot chọn servlet và gateway WebFlux không chạy được.
@@ -61,6 +69,19 @@
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
             <version>${wiremock.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- P43: Redis thật trong container cho test (Lua script của RedisRateLimiter không giả lập được bằng mock).
+        @ServiceConnection trỏ spring.data.redis.* vào container. Version do BOM của Boot quản lý -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Lõi Testcontainers: GenericContainer (Redis không có module riêng) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
