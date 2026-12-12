@@ -1,9 +1,5 @@
 package io.github.tuantha8203.ecommerce.app.analytics;
 
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.DistributionSummary;
-import io.micrometer.core.instrument.MeterRegistry;
-import java.math.BigDecimal;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,50 +8,47 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * P44: consumer group "analytics" đọc CÙNG topic order.events, độc lập với group "notification":
- * cả hai nhận đủ mọi message. Đếm số đơn và cộng doanh thu (metric orders.created.received{group="analytics"},
- * orders.revenue). Module analytics KHÔNG phụ thuộc module order: chỉ biết topic và hình dạng JSON.
+ * P44: group "analytics" đọc order.events, độc lập với group "notification".
+ * P45: JSON hỏng / thiếu dữ liệu → ném lỗi "vĩnh viễn" → DLT ngay; lỗi khác (database…) → retry 3 lần → DLT;
+ * message trùng → bỏ qua (OrderAnalyticsService + processed_events).
  */
 @Component
 class OrderAnalyticsKafkaListener {
 
-    static final String GROUP = "analytics";
-
     private static final Logger log = LoggerFactory.getLogger(OrderAnalyticsKafkaListener.class);
 
     private final JsonMapper json;
-    private final Counter received;
-    private final DistributionSummary revenue;
+    private final OrderAnalyticsService analytics;
 
-    OrderAnalyticsKafkaListener(JsonMapper json, MeterRegistry meters) {
+    OrderAnalyticsKafkaListener(JsonMapper json, OrderAnalyticsService analytics) {
         this.json = json;
-        this.received = Counter.builder("orders.created.received")
-                .description("Số message OrderCreated consumer group đã nhận từ Kafka")
-                .tag("group", GROUP)
-                .register(meters);
-        this.revenue = DistributionSummary.builder("orders.revenue")
-                .description("Giá trị các đơn hàng đã tạo (VND)")
-                .baseUnit("VND")
-                .register(meters);
+        this.analytics = analytics;
     }
 
-    @KafkaListener(topics = "order.events", groupId = GROUP)
+    @KafkaListener(topics = "order.events", groupId = OrderAnalyticsService.GROUP)
     void on(ConsumerRecord<String, String> record) {
-        OrderCreatedPayload payload = json.readValue(record.value(), OrderCreatedPayload.class);
-        if (!"OrderCreated".equals(payload.type())) {
+        OrderCreatedPayload event = json.readValue(record.value(), OrderCreatedPayload.class);
+        if (!event.isOrderCreated()) {
             return;
         }
-        received.increment();
-        revenue.record(payload.total().doubleValue());
-        log.info(
-                "[{}] nhận OrderCreated của đơn #{}: {} {} (partition {}, offset {})",
-                GROUP,
-                payload.orderId(),
-                payload.total(),
-                payload.currency(),
-                record.partition(),
-                record.offset());
+        event.validate();
+        if (analytics.handle(event)) {
+            log.info(
+                    "[{}] ghi nhận đơn #{}: {} {} (partition {}, offset {})",
+                    OrderAnalyticsService.GROUP,
+                    event.orderId(),
+                    event.total(),
+                    event.currency(),
+                    record.partition(),
+                    record.offset());
+        } else {
+            log.info(
+                    "[{}] bỏ qua message trùng eventId {} của đơn #{} (partition {}, offset {})",
+                    OrderAnalyticsService.GROUP,
+                    event.eventId(),
+                    event.orderId(),
+                    record.partition(),
+                    record.offset());
+        }
     }
-
-    record OrderCreatedPayload(String type, Long orderId, BigDecimal total, String currency) {}
 }

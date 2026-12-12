@@ -228,7 +228,7 @@ Lỗi trả về theo chuẩn Problem Details (`application/problem+json`).
 | `inventory.events` (`InventoryReserved`, `InventoryRejected`, `InventoryReleased`) | inventory                 | order                                  |
 | `payment.events` (`PaymentSucceeded`, `PaymentFailed`)                             | payment                   | order                                  |
 | `catalog.events` (`ProductUpdated`)                                                | catalog                   | cart (cập nhật giá hiển thị)           |
-| `*.DLT`                                                                            | Kafka (sau khi retry hết) | người vận hành                         |
+| `*-dlt` (vd. `order.events-dlt`, mặc định Spring Kafka)                            | Kafka (sau khi retry hết) | người vận hành                         |
 
 **RabbitMQ – hàng đợi gửi email.** Kafka giữ luồng sự kiện nghiệp vụ để nhiều consumer cùng đọc và đọc lại được;
 RabbitMQ làm hàng đợi công việc gửi email: mỗi email chỉ một worker xử lý, có retry và dead-letter.
