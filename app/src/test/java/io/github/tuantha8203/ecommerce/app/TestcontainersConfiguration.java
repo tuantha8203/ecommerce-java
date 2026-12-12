@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -34,5 +35,15 @@ public class TestcontainersConfiguration {
     @ServiceConnection(name = "redis")
     GenericContainer<?> redisContainer() {
         return new GenericContainer<>(DockerImageName.parse("redis:8-alpine")).withExposedPorts(6379);
+    }
+
+    /**
+     * P44: Kafka thật (apache/kafka, KRaft), cùng image với docker-compose. Mọi integration test đều có Kafka:
+     * publisher gửi thật sau commit, listener nhận thật. @ServiceConnection đè spring.kafka.bootstrap-servers.
+     */
+    @Bean
+    @ServiceConnection
+    KafkaContainer kafka() {
+        return new KafkaContainer(DockerImageName.parse("apache/kafka:4.2.0"));
     }
 }

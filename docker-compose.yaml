@@ -95,6 +95,38 @@ services:
       timeout: 5s
       retries: 30
 
+  kafka:
+    # P44: Kafka 4 chạy KRaft (không còn ZooKeeper). Một node vừa là broker vừa là controller: đủ cho dev.
+    image: apache/kafka:4.2.0
+    ports:
+      # Chỉ mở cho máy này (giống các service khác)
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # PLAINTEXT: client (app) kết nối; CONTROLLER: nội bộ KRaft
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Địa chỉ Kafka báo cho client để kết nối tiếp: phải là địa chỉ client gọi tới được (localhost từ máy host)
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # Một broker → topic hệ thống không thể nhân bản 3 lần như mặc định
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # Consumer group vào là nhận partition ngay, không chờ 3 giây
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topic phải được tạo có chủ đích (app khai báo NewTopic), gõ sai tên topic không tự sinh topic rác
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    # Chưa gắn volume: `docker compose down` sẽ mất dữ liệu Kafka. P55 (dữ liệu còn sau restart) sẽ bổ sung.
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
 volumes:
   postgres-data:
   mongo-data:

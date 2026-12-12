@@ -24,6 +24,11 @@
     </properties>
 
     <dependencies>
+        <!-- P44: KafkaTemplate (gửi) + @KafkaListener (nhận) + auto-configuration spring.kafka.*. Version do BOM của Boot quản lý -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
         <!-- P41: RestClient.Builder + HTTP Service Clients (@ImportHttpServices, spring.http.serviceclient.*).
         Boot 4 tách thành module riêng; thiếu starter này thì không có property timeout nào được áp dụng -->
         <dependency>
@@ -153,6 +158,18 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <!-- P44: Kafka thật (apache/kafka, KRaft) cho integration test; @ServiceConnection trỏ spring.kafka.bootstrap-servers vào container -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- P44: consumer nhận message bất đồng bộ → test phải "chờ tới khi" điều kiện đúng, không sleep cố định -->
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
         </dependency>
         <!-- Metrics (Micrometer) + /actuator/metrics để đo hit ratio -->
         <dependency>
