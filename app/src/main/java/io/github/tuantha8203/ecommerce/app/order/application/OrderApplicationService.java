@@ -8,6 +8,8 @@ import io.github.tuantha8203.ecommerce.app.order.application.port.in.PayOrderUse
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderCommand;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderResult;
 import io.github.tuantha8203.ecommerce.app.order.application.port.in.PlaceOrderUseCase;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.CheckoutCommands;
+import io.github.tuantha8203.ecommerce.app.order.application.port.out.CheckoutSagaStore;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.IdempotencyStore;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderAuditLog;
 import io.github.tuantha8203.ecommerce.app.order.application.port.out.OrderRepository;
@@ -54,6 +56,8 @@ public class OrderApplicationService
     private final ProductCatalog catalog;
     private final OrderAuditLog auditLog;
     private final StockReservation stock;
+    private final CheckoutSagaStore sagas;
+    private final CheckoutCommands checkoutCommands;
     private final IdempotencyStore idempotency;
     private final PromotionCatalog promotions;
     private final PaymentGateway payments;
@@ -66,6 +70,8 @@ public class OrderApplicationService
             ProductCatalog catalog,
             OrderAuditLog auditLog,
             StockReservation stock,
+            CheckoutSagaStore sagas,
+            CheckoutCommands checkoutCommands,
             IdempotencyStore idempotency,
             PromotionCatalog promotions,
             PaymentGateway payments,
@@ -76,6 +82,8 @@ public class OrderApplicationService
         this.catalog = catalog;
         this.auditLog = auditLog;
         this.stock = stock;
+        this.sagas = sagas;
+        this.checkoutCommands = checkoutCommands;
         this.idempotency = idempotency;
         this.promotions = promotions;
         this.payments = payments;
@@ -143,9 +151,11 @@ public class OrderApplicationService
             order = order.applyPromotion(promotion.code(), promotion.discountFor(order));
         }
 
-        quantitiesByProduct(lines).forEach(stock::reserve);
-
-        Order saved = orders.save(order);
+        Order saved = orders.save(order); // IDENTITY → INSERT ngay, FK của checkout_saga thấy được đơn
+        // P47: không giữ hàng đồng bộ nữa. Mở saga + gửi lệnh ReserveStock (outbox), CÙNG transaction với đơn:
+        // commit thì có đủ đơn + saga + lệnh; rollback thì không có gì.
+        sagas.start(saved.id(), CheckoutSagaState.RESERVING_STOCK);
+        checkoutCommands.reserveStock(saved.id(), quantitiesByProduct(lines));
         events.publishEvent(new OrderCreated(
                 saved.id(),
                 saved.customerEmail(),
@@ -193,6 +203,7 @@ public class OrderApplicationService
     @Override
     @Transactional(noRollbackFor = PaymentDeclinedException.class)
     public PayOrderResult payOrder(PayOrderCommand command) {
+        ensureCheckoutSettled(command.orderId());
         Order current = load(command.orderId());
         Order paid = current.pay();
         PaymentOutcome outcome = payments.pay(current.id(), current.total(), command.method(), command.paymentToken());
@@ -214,6 +225,7 @@ public class OrderApplicationService
     @Override
     @Transactional
     public Order pay(Long orderId) {
+        ensureCheckoutSettled(orderId);
         Order updated = orders.update(load(orderId).pay());
         publishPaid(updated, "MANUAL");
         return updated;
@@ -237,6 +249,7 @@ public class OrderApplicationService
     @Override
     @Transactional
     public Order cancel(Long orderId) {
+        ensureCheckoutSettled(orderId);
         Order current = load(orderId);
         Order cancelled = current.cancel();
         quantitiesByProduct(current.lines()).forEach(stock::release); // nhả hàng đã giữ
@@ -253,6 +266,15 @@ public class OrderApplicationService
                 order.currency().getCurrencyCode(),
                 paymentMethod,
                 clock.instant()));
+    }
+
+    /** P47: chặn thao tác khi saga còn chờ inventory. Không có saga (đơn tạo trước P47) → cho qua. */
+    private void ensureCheckoutSettled(Long orderId) {
+        if (sagas.stateOf(orderId)
+                .filter(s -> s == CheckoutSagaState.RESERVING_STOCK)
+                .isPresent()) {
+            throw new CheckoutInProgressException(orderId);
+        }
     }
 
     private Order load(Long orderId) {

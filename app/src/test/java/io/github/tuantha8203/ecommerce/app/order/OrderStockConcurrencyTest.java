@@ -1,13 +1,17 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitSagaState;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +32,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * DoD P26: nhiều người cùng mua một món ít hàng. KHÔNG @Transactional: mỗi đơn commit thật.
+ * P47: giữ hàng qua saga → API luôn 201; kết quả "ai mua được" nằm ở trạng thái saga (STOCK_RESERVED / CANCELLED).
  */
 @IntegrationTest
 @DisplayName("Giữ hàng khi đặt hàng đồng thời (mặc định: pessimistic, ADR-003)")
@@ -78,7 +83,8 @@ class OrderStockConcurrencyTest {
     }
 
     @Test
-    @DisplayName("50 người cùng mua 1 cái, kho có 10: đúng 10 đơn thành công, 40 bị từ chối, không bán quá")
+    @DisplayName(
+            "50 người cùng mua 1 cái, kho có 10: 50 đơn được nhận, đúng 10 giữ được hàng, 40 bị huỷ, không bán quá")
     void exactlyStockManyOrdersSucceed() throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
@@ -97,8 +103,13 @@ class OrderStockConcurrencyTest {
         for (Future<Integer> result : results) {
             statuses.add(result.get());
         }
-        assertThat(statuses).filteredOn(s -> s == 201).hasSize(STOCK);
-        assertThat(statuses).filteredOn(s -> s == 409).hasSize(BUYERS - STOCK);
+        assertThat(statuses).containsOnly(201); // P47: API chỉ nhận đơn, kho quyết định sau
+
+        await().atMost(Duration.ofSeconds(60))
+                .untilAsserted(() -> assertThat(sagaStates())
+                        .containsEntry("STOCK_RESERVED", (long) STOCK)
+                        .containsEntry("CANCELLED", (long) (BUYERS - STOCK))
+                        .doesNotContainKey("RESERVING_STOCK"));
 
         Map<String, Object> stock = jdbc.sql(
                         "select available, reserved, version from stock_items where product_id = :id")
@@ -108,36 +119,52 @@ class OrderStockConcurrencyTest {
         assertThat(stock)
                 .containsEntry("available", 0)
                 .containsEntry("reserved", STOCK)
-                .containsEntry("version", 10L);
-        assertThat(jdbc.sql("select count(*) from order_items where product_id = :id")
-                        .param("id", productId)
-                        .query(Long.class)
-                        .single())
-                .isEqualTo(STOCK);
+                .containsEntry("version", 10L); // 40 lần thiếu hàng đã rollback, không tăng version
     }
 
     @Test
-    @DisplayName("mua nhiều hơn số còn: 409 Không đủ hàng, không có đơn, tồn kho không đổi")
+    @DisplayName("mua nhiều hơn số còn: đơn được nhận (201) rồi bị huỷ, tồn kho không đổi")
     void orderingMoreThanAvailableIsRejected() throws Exception {
         jdbc.sql("update stock_items set available = 1 where product_id = :id")
                 .param("id", productId)
                 .update();
 
-        order(emailPrefix + "x@example.com", 2)
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("Không đủ hàng"))
-                .andExpect(jsonPath("$.detail").value("Sản phẩm id = %d chỉ còn 1, không đủ 2".formatted(productId)));
+        String body = order(emailPrefix + "x@example.com", 2)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        Long orderId = ((Number) JsonPath.read(body, "$.id")).longValue();
 
+        awaitSagaState(jdbc, orderId, "CANCELLED");
+
+        assertThat(jdbc.sql("select status from orders where id = :id")
+                        .param("id", orderId)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("CANCELLED");
         assertThat(jdbc.sql("select available from stock_items where product_id = :id")
                         .param("id", productId)
                         .query(Integer.class)
                         .single())
                 .isEqualTo(1);
-        assertThat(jdbc.sql("select count(*) from order_items where product_id = :id")
-                        .param("id", productId)
-                        .query(Long.class)
-                        .single())
-                .isZero();
+    }
+
+    /** Đếm saga theo trạng thái, chỉ của các đơn trong test này. */
+    private Map<String, Long> sagaStates() {
+        Map<String, Long> counts = new java.util.HashMap<>();
+        jdbc.sql("""
+                        select s.state, count(*) as n
+                        from checkout_saga s join orders o on o.id = s.order_id
+                        where o.customer_email like :like
+                        group by s.state
+                        """)
+                .param("like", emailPrefix + "%")
+                .query((rs, rowNum) -> Map.entry(rs.getString("state"), rs.getLong("n")))
+                .list()
+                .forEach(e -> counts.put(e.getKey(), e.getValue()));
+        return counts;
     }
 
     private ResultActions order(String email, int quantity) throws Exception {

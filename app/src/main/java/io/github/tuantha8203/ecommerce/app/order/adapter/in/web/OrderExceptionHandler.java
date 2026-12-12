@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order.adapter.in.web;
 
+import io.github.tuantha8203.ecommerce.app.order.application.CheckoutInProgressException;
 import io.github.tuantha8203.ecommerce.app.order.application.CustomerEmailRequiredException;
 import io.github.tuantha8203.ecommerce.app.order.application.IdempotencyKeyReusedException;
 import io.github.tuantha8203.ecommerce.app.order.application.InvalidPaymentMethodException;
@@ -15,6 +16,7 @@ import java.net.URI;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -44,6 +46,15 @@ class OrderExceptionHandler {
     @ExceptionHandler(OrderConflictException.class)
     ProblemDetail handleConflict(OrderConflictException ex, HttpServletRequest request) {
         return problem(409, "Xung đột khi giữ hàng", ex.getMessage(), request);
+    }
+
+    /** P47: saga còn chờ kho → 409. Client thử lại sau vài giây. */
+    @ExceptionHandler(CheckoutInProgressException.class)
+    ProblemDetail handleCheckoutInProgress(CheckoutInProgressException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Checkout in progress");
+        problem.setProperty("orderId", ex.orderId());
+        return problem;
     }
 
     /**

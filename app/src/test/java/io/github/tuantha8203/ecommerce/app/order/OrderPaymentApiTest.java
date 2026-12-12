@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitStockReserved;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -158,6 +159,7 @@ class OrderPaymentApiTest {
                 .getResponse()
                 .getContentAsString();
         Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id);
 
         pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk());
 
@@ -193,7 +195,9 @@ class OrderPaymentApiTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id); // P47: pay/cancel chỉ hợp lệ khi kho đã giữ hàng
+        return id;
     }
 
     private String orderJson(int quantity, String promoCode) {

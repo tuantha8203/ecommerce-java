@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitStockReserved;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -178,6 +179,26 @@ class OrderLifecycleApiTest {
     }
 
     @Test
+    @DisplayName("saga còn chờ kho (RESERVING_STOCK): huỷ đơn → 409, kho không đổi")
+    void actionsAreBlockedWhileCheckoutIsInProgress() throws Exception {
+        Long id = createOrder(tracked, 2);
+        // Giả lập "inventory chưa trả lời": đưa saga về bước đang chờ.
+        jdbc.sql("update checkout_saga set state = 'RESERVING_STOCK' where order_id = :id")
+                .param("id", id)
+                .update();
+
+        transition(id, "cancel")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Checkout in progress"))
+                .andExpect(jsonPath("$.orderId").value(id));
+        transition(id, "pay").andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertStock(8, 2);
+    }
+
+    @Test
     @DisplayName("đơn không tồn tại: 404")
     void unknownOrderIsNotFound() throws Exception {
         transition(999_999_999L, "pay").andExpect(status().isNotFound());
@@ -187,6 +208,7 @@ class OrderLifecycleApiTest {
         return catalog.add(sku, "SP " + sku, new BigDecimal("100000"));
     }
 
+    /** P47: đặt đơn chỉ mở saga → chờ inventory giữ hàng xong rồi mới trả id (pay/ship/cancel mới hợp lệ). */
     private Long createOrder(Long productId, int quantity) throws Exception {
         String body = mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -197,7 +219,9 @@ class OrderLifecycleApiTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id);
+        return id;
     }
 
     private ResultActions transition(Long id, String action) throws Exception {

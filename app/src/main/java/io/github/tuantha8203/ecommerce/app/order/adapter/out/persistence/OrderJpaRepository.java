@@ -26,10 +26,12 @@ interface OrderJpaRepository extends JpaRepository<OrderEntity, Long> {
     /**
      * P33. SQL thuần: hai cột expiry_* là chuyện vận hành của job, không map vào OrderEntity (domain không cần biết).
      * Dùng index (status, created_at) ở V15.
+     * P47: bỏ qua đơn đang chờ kho (saga RESERVING_STOCK), nếu không chúng chiếm hết batch khi inventory sập.
      */
     @Query(value = """
         select id from orders
         where status = 'PENDING' and created_at < :cutoff and expiry_failed_at is null
+        and not exists (select 1 from checkout_saga s where s.order_id = orders.id and s.state = 'RESERVING_STOCK')
         order by created_at, id
         limit :limit\
         """, nativeQuery = true)
