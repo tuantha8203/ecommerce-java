@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.order.adapter.out.messaging;
+package io.github.tuantha8203.ecommerce.app.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,7 +47,7 @@ class OutboxTest {
     OutboxRelay relay;
 
     @MockitoSpyBean
-    OrderOutbox outbox;
+    Outbox outbox;
 
     @Autowired
     JdbcTemplate jdbc;

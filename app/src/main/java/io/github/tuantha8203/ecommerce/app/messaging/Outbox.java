@@ -1,4 +1,4 @@
-package io.github.tuantha8203.ecommerce.app.order.adapter.out.messaging;
+package io.github.tuantha8203.ecommerce.app.messaging;
 
 import java.util.List;
 import java.util.UUID;
@@ -6,28 +6,37 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * P46: truy cập bảng outbox.
- * - append: BẮT BUỘC trong transaction đặt hàng (MANDATORY) → đơn và sự kiện commit/rollback cùng nhau.
- * - findPending + markPublished: relay dùng. Đánh dấu TỪNG dòng (UPDATE tự commit): lỗi giữa chừng chỉ làm
- *   tối đa 1 dòng bị gửi lại, thay vì cả lô nếu gói tất cả trong một transaction.
+ * P46: bảng outbox. P47a: chuyển từ module order sang messaging để MỌI module (order, inventory, payment)
+ * gửi sự kiện / lệnh một cách tin cậy: ghi vào đây CÙNG transaction với nghiệp vụ, OutboxRelay gửi lên Kafka sau.
+ * - append: BẮT BUỘC trong transaction của nghiệp vụ (MANDATORY).
+ * - findPending + markPublished: chỉ relay dùng. Đánh dấu TỪNG dòng: lỗi giữa chừng chỉ làm tối đa 1 dòng bị gửi lại.
  */
 @Component
-class OrderOutbox {
+public class Outbox {
 
     private final JdbcTemplate jdbc;
+    private final JsonMapper json;
 
-    OrderOutbox(JdbcTemplate jdbc) {
+    public Outbox(JdbcTemplate jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
+    /**
+     * @param eventId định danh message, cũng phải nằm trong payload (consumer dùng để chống trùng)
+     * @param aggregateId key Kafka (vd. orderId): mọi message cùng key vào cùng partition, giữ thứ tự
+     * @param message object sẽ được chuyển thành JSON
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    void append(UUID eventId, String aggregateId, String eventType, String topic, String payload) {
+    public void append(
+            UUID eventId, String aggregateType, String aggregateId, String eventType, String topic, Object message) {
         jdbc.update("""
                 INSERT INTO outbox (event_id, aggregate_type, aggregate_id, event_type, topic, payload)
-                VALUES (?, 'Order', ?, ?, ?, ?)
-                """, eventId, aggregateId, eventType, topic, payload);
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, eventId, aggregateType, aggregateId, eventType, topic, json.writeValueAsString(message));
     }
 
     /** Các dòng chưa gửi, theo đúng thứ tự ghi (id tăng dần). */

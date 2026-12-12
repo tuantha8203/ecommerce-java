@@ -7,7 +7,7 @@
  */
 @ApplicationModule(
         displayName = "Order",
-        allowedDependencies = {"catalog", "inventory", "payment", "shared"})
+        allowedDependencies = {"catalog", "inventory", "payment", "shared", "messaging"})
 package io.github.tuantha8203.ecommerce.app.order;
 
 import org.springframework.modulith.ApplicationModule;
