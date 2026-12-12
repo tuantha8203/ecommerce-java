@@ -111,6 +111,15 @@ shipping:
   # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
   quote-timeout: 500ms
 
+# P46: relay đọc bảng outbox và gửi lên Kafka (OutboxRelay)
+outbox:
+  relay:
+    initial-delay-ms: 1000     # chờ 1 giây sau khi app khởi động
+    fixed-delay-ms: 500        # lượt sau bắt đầu 500 ms sau khi lượt trước XONG (không chồng lượt)
+    batch-size: 100            # tối đa 100 sự kiện mỗi lượt
+    send-timeout-ms: 5000      # chờ broker xác nhận tối đa 5 giây mỗi sự kiện
+    lock-at-most-for: PT1M     # instance giữ khoá mà chết: sau 1 phút instance khác được chạy relay
+
 management:
   endpoints:
     web:
