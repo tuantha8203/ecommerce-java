@@ -43,3 +43,6 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
   theo `(state, updated_at)`, gửi lại lệnh (inventory idempotent) hoặc huỷ đơn. Nguồn: P47.
 - Huỷ đơn vẫn nhả hàng đồng bộ qua `StockReservation`; khi tách inventory thành service, chuyển sang lệnh `ReleaseStock`
   qua saga. Nguồn: P47.
+- Thanh toán bị timeout có kết quả không rõ (cổng có thể đã trừ tiền): đối soát với cổng theo orderId / idempotency key
+  trước khi cho thanh toán lại. Nguồn: P48.
+- Đưa metric `resilience4j_circuitbreaker_state` lên dashboard và alert khi circuit `payment` mở (Phase 7). Nguồn: P48.
