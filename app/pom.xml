@@ -21,6 +21,7 @@
         <shedlock.version>7.10.1</shedlock.version>
         <!-- P41: không có trong BOM của Boot. Bản 3.13.x là bản ổn định (4.x còn beta) -->
         <wiremock.version>3.13.2</wiremock.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
     </properties>
 
     <dependencies>
@@ -175,6 +176,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- P48: Resilience4j (circuit breaker, retry, bulkhead) cho lời gọi payment; dùng API lập trình, không cần AOP -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot4</artifactId>
+            <version>${resilience4j.version}</version>
         </dependency>
 
         <!-- P33: khoá job @Scheduled giữa nhiều instance -->

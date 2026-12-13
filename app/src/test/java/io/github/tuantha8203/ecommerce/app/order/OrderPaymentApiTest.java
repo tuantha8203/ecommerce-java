@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.tuantha8203.ecommerce.app.InMemoryProductLookup;
 import io.github.tuantha8203.ecommerce.app.IntegrationTest;
 import java.math.BigDecimal;
@@ -42,6 +44,9 @@ class OrderPaymentApiTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    CircuitBreakerRegistry circuitBreakers;
+
     String email;
     Long productId; // 100.000, không quản lý kho
 
@@ -54,6 +59,7 @@ class OrderPaymentApiTest {
 
     @AfterEach
     void cleanUp() {
+        circuitBreakers.circuitBreaker("payment").reset(); // P48: lỗi cổng của test này không lan sang test khác
         jdbc.sql("delete from payments where order_id in (select id from orders where customer_email = :email)")
                 .param("email", email)
                 .update();
@@ -106,8 +112,8 @@ class OrderPaymentApiTest {
     }
 
     @Test
-    @DisplayName(
-            "thẻ bị từ chối (P47): 402, lần thử DECLINED được lưu, saga bù → đơn CANCELLED; thử lại 409, không trừ tiền")
+    @DisplayName("thẻ bị từ chối (P47): 402, lần thử DECLINED được lưu, saga bù → đơn CANCELLED; thử lại 409, không trừ"
+            + " tiền")
     void declinedCardCancelsOrderAndRecordsAttempt() throws Exception {
         Long id = createOrder(1, null);
 
@@ -123,6 +129,21 @@ class OrderPaymentApiTest {
 
         pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isConflict()); // đơn đã huỷ: đặt đơn mới
         assertThat(paymentsOf(id)).extracting(row -> row.get("status")).containsExactly("DECLINED");
+    }
+
+    @Test
+    @DisplayName(
+            "cổng thanh toán sập (P48): 503 + Retry-After, không lưu lần thanh toán nào, đơn vẫn PENDING để thử lại")
+    void gatewayUnavailableReturns503AndKeepsOrderPayable() throws Exception {
+        Long id = createOrder(1, null);
+
+        pay(id, "FAKE_CARD", "tok_unavailable")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "5"))
+                .andExpect(jsonPath("$.title").value("Cổng thanh toán tạm thời không khả dụng"));
+        assertThat(paymentsOf(id)).isEmpty();
+
+        pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk()); // cổng lên lại: thanh toán tiếp được
     }
 
     @Test

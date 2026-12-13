@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.tuantha8203.ecommerce.app.payment.PaymentStatus;
 import java.math.BigDecimal;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("Thẻ giả lập")
 class FakeCardPaymentTest {
 
-    private final FakeCardPayment card = new FakeCardPayment();
+    private final FakeCardPayment card = new FakeCardPayment(Duration.ofMillis(50), Duration.ofSeconds(1));
 
     @Test
     @DisplayName("tok_ok: trừ tiền, có mã tham chiếu của cổng")

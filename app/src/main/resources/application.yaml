@@ -107,6 +107,41 @@ orders:
     # Mỗi lượt huỷ tối đa bấy nhiêu đơn, phần còn lại để lượt sau
     batch-size: 100
 
+payment:
+  fake-card:
+    slow-latency: 10s # P48: tok_slow giả lập cổng thẻ trả lời chậm
+    read-timeout: 2s # P48: client chỉ chờ cổng tối đa chừng này (như read-timeout ở P41)
+
+# P48: bảo vệ lời gọi sang cổng thanh toán
+resilience4j:
+  circuitbreaker:
+    instances:
+      payment:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10 # đánh giá trên 10 lời gọi gần nhất
+        minimum-number-of-calls: 5 # chưa đủ 5 lời gọi thì chưa kết luận
+        failure-rate-threshold: 50 # ≥ 50% lỗi → mở
+        slow-call-duration-threshold: 1s
+        slow-call-rate-threshold: 50 # ≥ 50% chậm hơn 1s → cũng mở
+        wait-duration-in-open-state: 30s # mở: từ chối ngay trong 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        record-exceptions: # CHỈ lỗi cổng mới tính; thẻ bị từ chối, sai phương thức thì không
+          - io.github.tuantha8203.ecommerce.app.payment.PaymentGatewayException
+  retry:
+    instances:
+      payment:
+        max-attempts: 3 # tính cả lần đầu
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2 # 200ms, rồi 400ms
+        retry-exceptions: # CHỈ lỗi chắc chắn chưa trừ tiền; timeout thì KHÔNG
+          - io.github.tuantha8203.ecommerce.app.payment.PaymentGatewayUnavailableException
+  bulkhead:
+    instances:
+      payment:
+        max-concurrent-calls: 5 # < pool DB (Hikari mặc định 10): cổng chậm không giữ hết connection
+        max-wait-duration: 0ms # hết chỗ → từ chối ngay, không xếp hàng
+
 shipping:
   # Chờ mỗi hãng tối đa bao lâu khi hỏi song song. Hãng trả lời chậm hơn → TIMEOUT, không làm chậm cả request.
   quote-timeout: 500ms

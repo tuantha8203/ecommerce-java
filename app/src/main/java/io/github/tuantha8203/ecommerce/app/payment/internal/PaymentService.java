@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.payment.internal;
 
+import io.github.tuantha8203.ecommerce.app.payment.PaymentGatewayException;
 import io.github.tuantha8203.ecommerce.app.payment.PaymentReceipt;
 import io.github.tuantha8203.ecommerce.app.payment.PaymentRequest;
 import io.github.tuantha8203.ecommerce.app.payment.Payments;
@@ -28,7 +29,7 @@ class PaymentService implements Payments {
      * Không biết có những phương thức nào: chỉ hỏi registry rồi gọi strategy.
      */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = PaymentGatewayException.class) // P48: retry cần transaction còn dùng được
     public PaymentReceipt pay(PaymentRequest request) {
         PaymentMethod method = registry.get(request.method());
         ChargeResult result = method.charge(
