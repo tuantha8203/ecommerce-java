@@ -107,8 +107,9 @@ module trong một monolith, từ Phase 5 mỗi context thành một service ri�
    Inventory qua outbox, cùng transaction với đơn; API trả về ngay, không chờ kho.
 3. Inventory giữ hàng cho cả đơn (all-or-nothing) và trả lời `InventoryReserved`. Hết hàng thì trả lời
    `InventoryRejected` → đơn chuyển `CANCELLED`. Trong lúc chờ Inventory, thanh toán và huỷ đơn trả 409.
-4. Payment trừ tiền qua cổng giả lập. Thất bại thì phát `PaymentFailed` → Inventory trả hàng lại (compensation) → đơn
-   `CANCELLED`.
+4. Customer thanh toán (`POST /orders/{id}/payments`): Order gọi Payment đồng bộ qua cổng giả lập (P48 thêm resilience).
+   Thẻ bị từ chối → 402, saga gửi lệnh `ReleaseStock` (cùng transaction ghi lần thanh toán thất bại) → Inventory trả
+   hàng (compensation), trả lời `InventoryReleased` → đơn `CANCELLED`.
 5. Thanh toán thành công → đơn `PAID`, giỏ hàng được xoá, Notification nhận `OrderPaid` từ Kafka và đẩy lệnh gửi email
    vào RabbitMQ; email worker lấy lệnh và gửi email xác nhận.
 
@@ -224,14 +225,14 @@ Lỗi trả về theo chuẩn Problem Details (`application/problem+json`).
 
 ### 4.3 Messaging: Kafka và RabbitMQ
 
-| Topic                                                                              | Producer                  | Consumer                      |
-|------------------------------------------------------------------------------------|---------------------------|-------------------------------|
-| `order.events` (`OrderCreated`, `OrderPaid`, `OrderCancelled`)                     | order                     | notification, analytics, cart |
-| `inventory.commands` (`ReserveStock`, `ReleaseStock`)                              | order (orchestrator)      | inventory                     |
-| `inventory.events` (`InventoryReserved`, `InventoryRejected`, `InventoryReleased`) | inventory                 | order                         |
-| `payment.events` (`PaymentSucceeded`, `PaymentFailed`)                             | payment                   | order                         |
-| `catalog.events` (`ProductUpdated`)                                                | catalog                   | cart (cập nhật giá hiển thị)  |
-| `*-dlt` (vd. `order.events-dlt`, tên mặc định của Spring Kafka)                    | Kafka (sau khi retry hết) | người vận hành                |
+| Topic                                                                                      | Producer                  | Consumer                      |
+|--------------------------------------------------------------------------------------------|---------------------------|-------------------------------|
+| `order.events` (`OrderCreated`, `OrderPaid`, `OrderCancelled`)                             | order                     | notification, analytics, cart |
+| `inventory.commands` (`ReserveStock`, `ReleaseStock`)                                      | order (orchestrator)      | inventory                     |
+| `inventory.events` (`InventoryReserved`, `InventoryRejected`, `InventoryReleased`)         | inventory                 | order                         |
+| `payment.events` (`PaymentSucceeded`, `PaymentFailed`), chưa dùng: P47 gọi payment đồng bộ | payment                   | order                         |
+| `catalog.events` (`ProductUpdated`)                                                        | catalog                   | cart (cập nhật giá hiển thị)  |
+| `*-dlt` (vd. `order.events-dlt`, tên mặc định của Spring Kafka)                            | Kafka (sau khi retry hết) | người vận hành                |
 
 Checkout là saga orchestration (P47): order gửi lệnh qua topic `*.commands` của bên tham gia, bên tham gia trả lời qua
 `*.events` của mình; key luôn là `orderId`. Mỗi bên giữ bản sao riêng của hợp đồng JSON, không chung class Java.
