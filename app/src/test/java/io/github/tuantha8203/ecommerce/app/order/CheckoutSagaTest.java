@@ -24,11 +24,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * DoD P47a: giữ hàng bất đồng bộ qua saga (order → inventory.commands → inventory → inventory.events → order).
+ * DoD P47: giữ hàng bất đồng bộ qua saga (order → inventory.commands → inventory → inventory.events → order).
  * KHÔNG @Transactional: outbox relay và listener chạy ở thread khác, phải commit thật.
  */
 @IntegrationTest
-@DisplayName("Saga checkout (P47a): giữ hàng bất đồng bộ qua Kafka")
+@DisplayName("Saga checkout (P47): giữ hàng bất đồng bộ qua Kafka")
 class CheckoutSagaTest {
 
     private static final Duration SAGA_TIMEOUT = Duration.ofSeconds(30);

@@ -29,8 +29,15 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
   user test.
 - [ ] **gitleaks trong CI** (P39 → P73): hook pre-commit bỏ qua được bằng `--no-verify` và không chạy ở máy chưa bật
   `core.hooksPath`. CI phải quét mọi PR bằng cùng `.gitleaks.toml`.
-- [ ] **Timeout khi gọi catalog-service** (P40 → P41): chưa có timeout; catalog chậm thì giỏ hàng/đặt hàng chậm theo, catalog sập → 500 chung chung. Cần timeout + lỗi 503 rõ ràng.
-- [ ] **Xoá dữ liệu catalog cũ trong MongoDB `ecommerce`** (P40): `products`, `categories`, `reviews`, `counters` vẫn còn bản copy không ai đọc. Xoá khi catalog-service đã ổn định (sau P42).
-- [ ] **RequiredSecrets bị nhân đôi** (P40): app và catalog-service mỗi bên một bản. Đưa vào `common`, nhận danh sách key.
-- [ ] **Hạ tầng test bị nhân đôi** (P40): TestJwts, TestJwtConfiguration, TestSecurityConfiguration ở cả hai module → module `test-fixtures` dùng chung (scope test).
-- [ ] **TypeMismatch trả "Bad Request" tiếng Anh** (gặp ở P40): `ids=abc` → 400 đúng khung Problem Details nhưng title/detail mặc định của Spring. Override `handleTypeMismatch` trong `GlobalExceptionHandler`.
+- [ ] **Timeout khi gọi catalog-service** (P40 → P41): chưa có timeout; catalog chậm thì giỏ hàng/đặt hàng chậm theo,
+  catalog sập → 500 chung chung. Cần timeout + lỗi 503 rõ ràng.
+- [ ] **Xoá dữ liệu catalog cũ trong MongoDB `ecommerce`** (P40): `products`, `categories`, `reviews`, `counters` vẫn
+  còn bản copy không ai đọc. Xoá khi catalog-service đã ổn định (sau P42).
+- [ ] **RequiredSecrets bị nhân đôi** (P40): app và catalog-service mỗi bên một bản. Đưa vào `common`, nhận danh sách
+  key.
+- [ ] **Hạ tầng test bị nhân đôi** (P40): TestJwts, TestJwtConfiguration, TestSecurityConfiguration ở cả hai module →
+  module `test-fixtures` dùng chung (scope test).
+- [ ] **TypeMismatch trả "Bad Request" tiếng Anh** (gặp ở P40): `ids=abc` → 400 đúng khung Problem Details nhưng
+  title/detail mặc định của Spring. Override `handleTypeMismatch` trong `GlobalExceptionHandler`.
+- Saga checkout: timeout/đối soát cho saga kẹt `RESERVING_STOCK` (lệnh vào DLT, inventory sập lâu). Quét `checkout_saga`
+  theo `(state, updated_at)`, gửi lại lệnh (inventory idempotent) hoặc huỷ đơn. Nguồn: P47.

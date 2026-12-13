@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * P46: bảng outbox. P47a: chuyển từ module order sang messaging để MỌI module (order, inventory, payment)
+ * P46: bảng outbox. P47: chuyển từ module order sang messaging để MỌI module (order, inventory, payment)
  * gửi sự kiện / lệnh một cách tin cậy: ghi vào đây CÙNG transaction với nghiệp vụ, OutboxRelay gửi lên Kafka sau.
  * - append: BẮT BUỘC trong transaction của nghiệp vụ (MANDATORY).
  * - findPending + markPublished: chỉ relay dùng. Đánh dấu TỪNG dòng: lỗi giữa chừng chỉ làm tối đa 1 dòng bị gửi lại.

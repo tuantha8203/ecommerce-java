@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * P46: đọc outbox và gửi lên Kafka (P47a: dùng chung cho mọi module). Gửi xong VÀ broker xác nhận rồi mới đánh dấu published_at.
+ * P46: đọc outbox và gửi lên Kafka (P47: dùng chung cho mọi module). Gửi xong VÀ broker xác nhận rồi mới đánh dấu published_at.
  * App chết trước khi gửi → dòng vẫn chờ → lượt sau gửi. Chết sau khi gửi, trước khi đánh dấu → lượt sau GỬI LẠI
  * (cùng eventId) → consumer idempotent (P45) bỏ qua. Không bao giờ mất; có thể trùng (at-least-once).
  * ShedLock: nhiều instance thì mỗi lúc chỉ MỘT relay chạy → giữ thứ tự theo id (cũng là thứ tự theo đơn).
