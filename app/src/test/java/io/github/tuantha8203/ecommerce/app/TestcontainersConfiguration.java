@@ -5,6 +5,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -45,5 +46,12 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     KafkaContainer kafka() {
         return new KafkaContainer(DockerImageName.parse("apache/kafka:4.2.0"));
+    }
+
+    /** P49: read model lịch sử đơn. @ServiceConnection đè spring.mongodb.uri. */
+    @Bean
+    @ServiceConnection
+    MongoDBContainer mongoDbContainer() {
+        return new MongoDBContainer(DockerImageName.parse("mongo:8.0"));
     }
 }

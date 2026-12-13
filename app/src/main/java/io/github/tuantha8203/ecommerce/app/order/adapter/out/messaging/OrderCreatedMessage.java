@@ -13,7 +13,8 @@ import java.util.UUID;
  * - KHÔNG có customerEmail: dữ liệu cá nhân, mọi consumer của topic đều đọc được. Chỉ gửi thứ consumer cần.
  */
 record OrderCreatedMessage(
-        UUID eventId, String type, Long orderId, BigDecimal total, String currency, Instant occurredAt) {
+        UUID eventId, String type, Long orderId, BigDecimal total, String currency, Instant occurredAt)
+        implements OrderEventsMessage {
 
     static final String TYPE = "OrderCreated";
 

@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * Dịch lỗi nghiệp vụ của order thành Problem Details.
  * HIGHEST_PRECEDENCE: Spring chọn advice ĐẦU TIÊN có handler khớp; không có nó, handler Exception.class chung sẽ trả 500.
  */
-@RestControllerAdvice(assignableTypes = OrderController.class)
+@RestControllerAdvice(assignableTypes = {OrderController.class, OrderHistoryController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class OrderExceptionHandler {
 

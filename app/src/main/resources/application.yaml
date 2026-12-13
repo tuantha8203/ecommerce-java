@@ -38,6 +38,10 @@ spring:
       # Chỉ dùng Redis qua template (giỏ hàng), không có Redis repository. Tắt để Spring Data không dò repository của JPA.
       repositories:
         enabled: false
+    mongodb:
+      auto-index-creation: true # tạo index từ @Indexed khi khởi động
+      representation:
+        big-decimal: decimal128 # tiền lưu dạng số, không phải chuỗi
   config:
     # P35: đọc .env ở thư mục đang chạy (gốc repo, khi chạy java -jar) như một file properties.
     # optional: không có file (test, CI) thì bỏ qua. Biến môi trường thật vẫn được ưu tiên hơn.
@@ -80,6 +84,9 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       # Consumer group MỚI chưa có offset nào: đọc từ đầu topic thay vì chỉ nhận message đến sau
       auto-offset-reset: earliest
+  # P49 CQRS: read model lịch sử đơn. Database riêng "order_history", user chỉ readWrite trên nó (như catalog ở P40).
+  mongodb:
+    uri: mongodb://order_history:${ORDER_HISTORY_MONGO_PASSWORD}@localhost:${MONGO_PORT:27017}/order_history?authSource=order_history
 app:
   cors:
     # Origin (scheme + host + port) của frontend được gọi API từ trình duyệt. Nhiều origin: phân tách bằng dấu phẩy. KHÔNG dùng "*".
