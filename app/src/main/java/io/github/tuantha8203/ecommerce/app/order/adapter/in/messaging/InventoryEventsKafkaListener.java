@@ -39,6 +39,7 @@ class InventoryEventsKafkaListener {
         switch (reply.type()) {
             case "InventoryReserved" -> saga.stockReserved(reply.orderId());
             case "InventoryRejected" -> saga.stockRejected(reply.orderId(), reply.reason());
+            case "InventoryReleased" -> saga.stockReleased(reply.orderId());
             default -> log.info("[{}] bỏ qua {} của đơn #{}", GROUP, reply.type(), reply.orderId());
         }
     }

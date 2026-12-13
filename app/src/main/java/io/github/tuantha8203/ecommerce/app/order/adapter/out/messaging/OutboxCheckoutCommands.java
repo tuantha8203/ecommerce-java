@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * P47: lệnh của orchestrator đi qua outbox (Outbox.append là MANDATORY → cùng transaction với trạng thái saga).
- * Key = orderId: mọi lệnh của một đơn vào cùng partition, giữ thứ tự.
+ * Key = orderId: mọi lệnh của một đơn vào cùng partition → ReserveStock luôn được xử lý trước ReleaseStock.
  */
 @Component
 class OutboxCheckoutCommands implements CheckoutCommands {
@@ -26,19 +26,20 @@ class OutboxCheckoutCommands implements CheckoutCommands {
 
     @Override
     public void reserveStock(Long orderId, Map<Long, Integer> quantitiesByProduct) {
-        // Giữ nguyên thứ tự của map (TreeMap từ quantitiesByProduct): inventory khoá hàng theo thứ tự productId
-        // (ADR-003).
+        send(InventoryCommand.RESERVE_STOCK, orderId, quantitiesByProduct);
+    }
+
+    @Override
+    public void releaseStock(Long orderId, Map<Long, Integer> quantitiesByProduct) {
+        send(InventoryCommand.RELEASE_STOCK, orderId, quantitiesByProduct);
+    }
+
+    private void send(String type, Long orderId, Map<Long, Integer> quantitiesByProduct) {
+        // Giữ nguyên thứ tự của map (TreeMap): inventory khoá hàng theo thứ tự productId (ADR-003).
         var lines = quantitiesByProduct.entrySet().stream()
-                .map(e -> new ReserveStockCommand.Line(e.getKey(), e.getValue()))
+                .map(e -> new InventoryCommand.Line(e.getKey(), e.getValue()))
                 .toList();
-        var command =
-                new ReserveStockCommand(UUID.randomUUID(), ReserveStockCommand.TYPE, orderId, lines, clock.instant());
-        outbox.append(
-                command.commandId(),
-                "Order",
-                String.valueOf(orderId),
-                ReserveStockCommand.TYPE,
-                INVENTORY_COMMANDS,
-                command);
+        var command = new InventoryCommand(UUID.randomUUID(), type, orderId, lines, clock.instant());
+        outbox.append(command.commandId(), "Order", String.valueOf(orderId), type, INVENTORY_COMMANDS, command);
     }
 }

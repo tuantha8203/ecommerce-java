@@ -10,4 +10,7 @@ public interface CheckoutCommands {
 
     /** Yêu cầu inventory giữ hàng cho đơn. quantitiesByProduct: productId → số lượng. */
     void reserveStock(Long orderId, Map<Long, Integer> quantitiesByProduct);
+
+    /** Compensation: yêu cầu inventory nhả số hàng đã giữ cho đơn (thanh toán thất bại). */
+    void releaseStock(Long orderId, Map<Long, Integer> quantitiesByProduct);
 }

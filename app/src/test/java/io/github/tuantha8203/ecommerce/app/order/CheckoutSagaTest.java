@@ -22,13 +22,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * DoD P47: giữ hàng bất đồng bộ qua saga (order → inventory.commands → inventory → inventory.events → order).
+ * DoD P47: saga checkout qua Kafka – giữ hàng bất đồng bộ, thanh toán, compensation khi thanh toán thất bại.
  * KHÔNG @Transactional: outbox relay và listener chạy ở thread khác, phải commit thật.
  */
 @IntegrationTest
-@DisplayName("Saga checkout (P47): giữ hàng bất đồng bộ qua Kafka")
+@DisplayName("Saga checkout (P47): giữ hàng, thanh toán, compensation")
 class CheckoutSagaTest {
 
     private static final Duration SAGA_TIMEOUT = Duration.ofSeconds(30);
@@ -60,6 +61,9 @@ class CheckoutSagaTest {
     void cleanUp() {
         List<Long> products = List.of(plenty, scarce);
         String like = emailPrefix + "%";
+        jdbc.sql("delete from payments where order_id in (select id from orders where customer_email like :like)")
+                .param("like", like)
+                .update();
         jdbc.sql("delete from order_items where product_id in (:ids)")
                 .param("ids", products)
                 .update();
@@ -79,7 +83,8 @@ class CheckoutSagaTest {
     @DisplayName("đủ hàng: 201 PENDING ngay, rồi saga STOCK_RESERVED và kho giữ đúng số")
     void reservesStockAsynchronously() throws Exception {
         Long orderId = placeOrder("""
-                [{"productId":%d,"quantity":3}]""".formatted(plenty));
+            [{"productId":%d,"quantity":3}]\
+            """.formatted(plenty));
 
         awaitSagaState(orderId, "STOCK_RESERVED");
 
@@ -91,7 +96,8 @@ class CheckoutSagaTest {
     @DisplayName("một dòng thiếu hàng: đơn bị huỷ, dòng còn lại KHÔNG bị giữ (all-or-nothing)")
     void rejectsWholeOrderWhenOneLineIsShort() throws Exception {
         Long orderId = placeOrder("""
-                [{"productId":%d,"quantity":2},{"productId":%d,"quantity":5}]""".formatted(plenty, scarce));
+            [{"productId":%d,"quantity":2},{"productId":%d,"quantity":5}]\
+            """.formatted(plenty, scarce));
 
         awaitSagaState(orderId, "CANCELLED");
 
@@ -100,18 +106,55 @@ class CheckoutSagaTest {
         assertThat(stock(scarce)).containsEntry("available", 1).containsEntry("reserved", 0);
     }
 
+    @Test
+    @DisplayName("thanh toán thành công: đơn PAID, saga COMPLETED, hàng vẫn đang giữ chờ giao")
+    void successfulPaymentCompletesSaga() throws Exception {
+        Long orderId = placeOrder("""
+            [{"productId":%d,"quantity":2}]\
+            """.formatted(plenty));
+        awaitSagaState(orderId, "STOCK_RESERVED");
+
+        pay(orderId, "tok_ok").andExpect(status().isOk());
+
+        awaitSagaState(orderId, "COMPLETED"); // cùng transaction với thanh toán → có ngay
+        assertThat(orderStatus(orderId)).isEqualTo("PAID");
+        assertThat(stock(plenty)).containsEntry("available", 8).containsEntry("reserved", 2);
+    }
+
+    @Test
+    @DisplayName("DoD P47: thanh toán thất bại → compensation trả hàng về kho, đơn CANCELLED")
+    void failedPaymentReleasesStockAndCancelsOrder() throws Exception {
+        Long orderId = placeOrder("""
+            [{"productId":%d,"quantity":3}]\
+            """.formatted(plenty));
+        awaitSagaState(orderId, "STOCK_RESERVED");
+        assertThat(stock(plenty)).containsEntry("available", 7).containsEntry("reserved", 3);
+
+        pay(orderId, "tok_declined").andExpect(status().is(402));
+
+        awaitSagaState(orderId, "CANCELLED");
+        assertThat(orderStatus(orderId)).isEqualTo("CANCELLED");
+        assertThat(stock(plenty)).containsEntry("available", 10).containsEntry("reserved", 0);
+    }
+
     private Long placeOrder(String itemsJson) throws Exception {
         String body = mockMvc.perform(post("/api/v1/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"customerEmail":"%s","items":%s}
-                                """.formatted(emailPrefix + "buyer@example.com", itemsJson)))
+                            {"customerEmail":"%s","items":%s}
+                            """.formatted(emailPrefix + "buyer@example.com", itemsJson)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
+    private ResultActions pay(Long orderId, String token) throws Exception {
+        return mockMvc.perform(post("/api/v1/orders/{id}/payments", orderId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"method\":\"FAKE_CARD\",\"token\":\"%s\"}".formatted(token)));
     }
 
     private void awaitSagaState(Long orderId, String expected) {

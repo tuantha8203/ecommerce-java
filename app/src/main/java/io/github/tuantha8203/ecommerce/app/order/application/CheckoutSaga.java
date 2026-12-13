@@ -1,6 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.order.application;
 
 import static io.github.tuantha8203.ecommerce.app.order.application.CheckoutSagaState.CANCELLED;
+import static io.github.tuantha8203.ecommerce.app.order.application.CheckoutSagaState.RELEASING_STOCK;
 import static io.github.tuantha8203.ecommerce.app.order.application.CheckoutSagaState.RESERVING_STOCK;
 import static io.github.tuantha8203.ecommerce.app.order.application.CheckoutSagaState.STOCK_RESERVED;
 
@@ -53,11 +54,26 @@ class CheckoutSaga implements CheckoutSagaUseCase {
             log.info("Bỏ qua InventoryRejected của đơn {}: saga không ở RESERVING_STOCK", orderId);
             return;
         }
+        cancelOrder(orderId); // KHÔNG nhả hàng: inventory chưa giữ được gì
+        log.warn("Đơn {} bị huỷ: inventory từ chối giữ hàng ({})", orderId, reason);
+    }
+
+    @Override
+    @Transactional
+    public void stockReleased(Long orderId) {
+        if (!sagas.transition(orderId, RELEASING_STOCK, CANCELLED)) {
+            log.info("Bỏ qua InventoryReleased của đơn {}: saga không ở RELEASING_STOCK", orderId);
+            return;
+        }
+        cancelOrder(orderId); // hàng đã về kho (compensation xong)
+        log.warn("Đơn {} bị huỷ: thanh toán thất bại, kho đã nhận lại hàng", orderId);
+    }
+
+    private void cancelOrder(Long orderId) {
         // FK checkout_saga → orders: có saga thì chắc chắn có đơn.
         var current = orders.findById(orderId)
                 .orElseThrow(() -> new IllegalStateException("Có saga nhưng không thấy đơn " + orderId));
-        var updated = orders.update(current.cancel()); // KHÔNG nhả hàng: inventory chưa giữ được gì
+        var updated = orders.update(current.cancel());
         events.publishEvent(new OrderCancelled(updated.id(), updated.customerEmail(), clock.instant()));
-        log.warn("Đơn {} bị huỷ: inventory từ chối giữ hàng ({})", orderId, reason);
     }
 }

@@ -19,47 +19,66 @@ class InventoryCommandsKafkaListener {
 
     private final JsonMapper json;
     private final ReserveStockHandler reserveStock;
+    private final ReleaseStockHandler releaseStock;
 
-    InventoryCommandsKafkaListener(JsonMapper json, ReserveStockHandler reserveStock) {
+    InventoryCommandsKafkaListener(
+            JsonMapper json, ReserveStockHandler reserveStock, ReleaseStockHandler releaseStock) {
         this.json = json;
         this.reserveStock = reserveStock;
+        this.releaseStock = releaseStock;
     }
 
-    @KafkaListener(topics = InventoryTopicsConfig.INVENTORY_COMMANDS, groupId = ReserveStockHandler.GROUP)
+    @KafkaListener(topics = InventoryTopicsConfig.INVENTORY_COMMANDS, groupId = InventoryCommand.GROUP)
     void on(ConsumerRecord<String, String> record) {
-        var command = json.readValue(record.value(), ReserveStockHandler.ReserveStock.class);
-        if (!ReserveStockHandler.RESERVE_STOCK.equals(command.type())) {
-            log.warn("[{}] bỏ qua lệnh chưa hỗ trợ: {}", ReserveStockHandler.GROUP, command.type());
-            return;
-        }
+        var command = json.readValue(record.value(), InventoryCommand.class);
         validate(command);
-        reserveStock
-                .handle(command)
-                .ifPresentOrElse(
-                        reply -> log.info(
-                                "[{}] đơn #{}: {} (partition {}, offset {})",
-                                ReserveStockHandler.GROUP,
-                                command.orderId(),
-                                reply,
-                                record.partition(),
-                                record.offset()),
-                        () -> log.info(
-                                "[{}] bỏ qua lệnh trùng {} của đơn #{}",
-                                ReserveStockHandler.GROUP,
-                                command.commandId(),
-                                command.orderId()));
+        switch (command.type()) {
+            case InventoryCommand.RESERVE_STOCK ->
+                reserveStock
+                        .handle(command)
+                        .ifPresentOrElse(reply -> handled(record, command, reply), () -> duplicate(command));
+            case InventoryCommand.RELEASE_STOCK -> {
+                if (releaseStock.handle(command)) {
+                    handled(record, command, InventoryReplies.RELEASED);
+                } else {
+                    duplicate(command);
+                }
+            }
+            default -> log.warn("[{}] bỏ qua lệnh chưa hỗ trợ: {}", InventoryCommand.GROUP, command.type());
+        }
     }
 
-    private static void validate(ReserveStockHandler.ReserveStock command) {
-        if (command.commandId() == null
+    private static void handled(ConsumerRecord<String, String> record, InventoryCommand command, String reply) {
+        log.info(
+                "[{}] đơn #{}: {} → {} (partition {}, offset {})",
+                InventoryCommand.GROUP,
+                command.orderId(),
+                command.type(),
+                reply,
+                record.partition(),
+                record.offset());
+    }
+
+    private static void duplicate(InventoryCommand command) {
+        log.info(
+                "[{}] bỏ qua {} trùng ({}) của đơn #{}",
+                InventoryCommand.GROUP,
+                command.type(),
+                command.commandId(),
+                command.orderId());
+    }
+
+    private static void validate(InventoryCommand command) {
+        if (command.type() == null
+                || command.commandId() == null
                 || command.orderId() == null
                 || command.lines() == null
                 || command.lines().isEmpty()) {
-            throw new InvalidEventException("ReserveStock thiếu commandId, orderId hoặc lines: " + command);
+            throw new InvalidEventException("Lệnh inventory thiếu type, commandId, orderId hoặc lines: " + command);
         }
         for (var line : command.lines()) {
             if (line.productId() == null || line.quantity() <= 0) {
-                throw new InvalidEventException("ReserveStock có dòng không hợp lệ: " + command);
+                throw new InvalidEventException("Lệnh inventory có dòng không hợp lệ: " + command);
             }
         }
     }

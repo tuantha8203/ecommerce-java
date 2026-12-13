@@ -208,9 +208,11 @@ public class OrderApplicationService
         Order paid = current.pay();
         PaymentOutcome outcome = payments.pay(current.id(), current.total(), command.method(), command.paymentToken());
         if (!outcome.accepted()) {
+            startCompensation(current);
             throw new PaymentDeclinedException(outcome.paymentId(), outcome.message());
         }
         Order updated = orders.update(paid);
+        completeSaga(current.id());
         publishPaid(updated, outcome.method());
         return new PayOrderResult(updated, outcome.paymentId(), outcome.method(), outcome.status(), outcome.message());
     }
@@ -227,6 +229,7 @@ public class OrderApplicationService
     public Order pay(Long orderId) {
         ensureCheckoutSettled(orderId);
         Order updated = orders.update(load(orderId).pay());
+        completeSaga(orderId);
         publishPaid(updated, "MANUAL");
         return updated;
     }
@@ -254,6 +257,7 @@ public class OrderApplicationService
         Order cancelled = current.cancel();
         quantitiesByProduct(current.lines()).forEach(stock::release); // nhả hàng đã giữ
         Order updated = orders.update(cancelled);
+        closeSagaOnCancel(orderId);
         events.publishEvent(new OrderCancelled(updated.id(), updated.customerEmail(), clock.instant()));
         return updated;
     }
@@ -268,13 +272,34 @@ public class OrderApplicationService
                 clock.instant()));
     }
 
-    /** P47: chặn thao tác khi saga còn chờ inventory. Không có saga (đơn tạo trước P47) → cho qua. */
+    /** P47: chặn thao tác khi saga đang chờ một bên tham gia trả lời. Không có saga (đơn trước P47) → cho qua. */
     private void ensureCheckoutSettled(Long orderId) {
-        if (sagas.stateOf(orderId)
-                .filter(s -> s == CheckoutSagaState.RESERVING_STOCK)
-                .isPresent()) {
+        if (sagas.stateOf(orderId).filter(CheckoutSagaState::inFlight).isPresent()) {
             throw new CheckoutInProgressException(orderId);
         }
+    }
+
+    /** P47: thanh toán xong → saga kết thúc thành công. Đơn trước P47 không có saga → transition false, bỏ qua. */
+    private void completeSaga(Long orderId) {
+        sagas.transition(orderId, CheckoutSagaState.STOCK_RESERVED, CheckoutSagaState.COMPLETED);
+    }
+
+    /**
+     * P47: compensation khi thanh toán thất bại – nhả hàng qua saga (ReleaseStock); đơn bị huỷ khi inventory trả lời
+     * InventoryReleased. Chạy trong transaction của payOrder (noRollbackFor PaymentDeclinedException) → commit CÙNG lần
+     * ghi nhận thanh toán thất bại. Đơn trước P47 (không có saga): giữ hành vi cũ, đơn vẫn PENDING.
+     */
+    private void startCompensation(Order order) {
+        if (sagas.transition(order.id(), CheckoutSagaState.STOCK_RESERVED, CheckoutSagaState.RELEASING_STOCK)) {
+            checkoutCommands.releaseStock(order.id(), quantitiesByProduct(order.lines()));
+        }
+    }
+
+    /** P47: huỷ đơn (đã nhả hàng đồng bộ) → đóng saga để trả lời đến muộn bị bỏ qua. */
+    private void closeSagaOnCancel(Long orderId) {
+        sagas.stateOf(orderId)
+                .filter(state -> state == CheckoutSagaState.STOCK_RESERVED || state == CheckoutSagaState.COMPLETED)
+                .ifPresent(state -> sagas.transition(orderId, state, CheckoutSagaState.CANCELLED));
     }
 
     private Order load(Long orderId) {

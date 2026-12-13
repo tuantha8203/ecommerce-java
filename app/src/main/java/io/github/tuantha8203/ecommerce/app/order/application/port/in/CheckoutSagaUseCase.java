@@ -11,4 +11,7 @@ public interface CheckoutSagaUseCase {
 
     /** Inventory không giữ được hàng (thiếu hàng…): huỷ đơn. Không có gì phải nhả vì chưa giữ được gì. */
     void stockRejected(Long orderId, String reason);
+
+    /** Compensation xong: inventory đã nhả hàng của đơn thanh toán thất bại → huỷ đơn. */
+    void stockReleased(Long orderId);
 }
