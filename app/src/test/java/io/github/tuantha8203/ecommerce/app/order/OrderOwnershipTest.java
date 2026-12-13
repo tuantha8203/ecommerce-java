@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitStockReserved;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -215,7 +216,9 @@ class OrderOwnershipTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id); // P47: pay/cancel chỉ hợp lệ khi kho đã giữ hàng
+        return id;
     }
 
     private long countOrders(String email) {

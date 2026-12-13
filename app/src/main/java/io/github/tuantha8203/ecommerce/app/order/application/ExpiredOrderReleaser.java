@@ -61,7 +61,9 @@ class ExpiredOrderReleaser implements ReleaseExpiredOrdersUseCase {
                 lifecycle.cancel(id);
                 cancelled++;
                 log.info("Huỷ đơn #{}: giữ hàng quá {} mà chưa thanh toán", id, holdFor);
-            } catch (IllegalOrderStatusTransitionException | ConcurrencyFailureException e) {
+            } catch (IllegalOrderStatusTransitionException
+                    | CheckoutInProgressException
+                    | ConcurrencyFailureException e) {
                 skipped++;
                 log.info(
                         "Bỏ qua đơn #{}: vừa được xử lý ở nơi khác ({})",

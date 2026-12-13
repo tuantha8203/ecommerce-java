@@ -6,7 +6,7 @@
  */
 @ApplicationModule(
         displayName = "Inventory",
-        allowedDependencies = {"catalog", "shared"})
+        allowedDependencies = {"catalog", "shared", "messaging"})
 package io.github.tuantha8203.ecommerce.app.inventory;
 
 import org.springframework.modulith.ApplicationModule;

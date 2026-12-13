@@ -1,6 +1,8 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitSagaState;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * DoD P28: gửi lại cùng Idempotency-Key không tạo thêm đơn và không trừ kho thêm lần nào.
+ * P47: kho trừ bất đồng bộ (saga) → chờ saga xong rồi mới đếm kho; thiếu hàng không còn là request lỗi.
  */
 @IntegrationTest
 @DisplayName("Idempotency-Key cho POST /orders")
@@ -99,6 +102,7 @@ class OrderIdempotencyTest {
         }
 
         assertThat(countOrders()).isEqualTo(1);
+        awaitSagasSettled();
         assertThat(available()).isEqualTo(8);
     }
 
@@ -127,6 +131,7 @@ class OrderIdempotencyTest {
         assertThat(statuses).containsExactly(201);
         assertThat(orderIds).hasSize(1);
         assertThat(countOrders()).isEqualTo(1);
+        awaitSagasSettled();
         assertThat(available()).isEqualTo(8);
     }
 
@@ -150,6 +155,7 @@ class OrderIdempotencyTest {
         order(UUID.randomUUID().toString(), 2).andExpect(status().isCreated());
 
         assertThat(countOrders()).isEqualTo(2);
+        awaitSagasSettled();
         assertThat(available()).isEqualTo(6);
     }
 
@@ -164,20 +170,31 @@ class OrderIdempotencyTest {
     }
 
     @Test
-    @DisplayName("request lỗi không 'đốt' khoá: hết hàng → 409; nhập thêm hàng rồi gửi lại cùng khoá → tạo đơn")
-    void failedRequestDoesNotBurnKey() throws Exception {
+    @DisplayName(
+            "thiếu hàng (P47): khoá gắn với đơn bị huỷ; gửi lại cùng khoá → trả lại đơn đó; mua lại phải dùng khoá mới")
+    void outOfStockOrderKeepsItsKey() throws Exception {
         String key = UUID.randomUUID().toString();
         jdbc.sql("update stock_items set available = 1 where product_id = :id")
                 .param("id", productId)
                 .update();
 
-        order(key, 2).andExpect(status().isConflict());
+        MvcResult first = order(key, 2).andExpect(status().isCreated()).andReturn();
+        Integer orderId = JsonPath.read(first.getResponse().getContentAsString(), "$.id");
+        awaitSagaState(jdbc, orderId.longValue(), "CANCELLED");
 
         jdbc.sql("update stock_items set available = 5 where product_id = :id")
                 .param("id", productId)
                 .update();
-        order(key, 2).andExpect(status().isCreated()).andExpect(header().doesNotExist(REPLAYED));
+        order(key, 2) // cùng khoá → cùng kết quả: KHÔNG tạo đơn mới dù giờ đã đủ hàng
+                .andExpect(status().isCreated())
+                .andExpect(header().string(REPLAYED, "true"))
+                .andExpect(jsonPath("$.id").value(orderId));
         assertThat(countOrders()).isEqualTo(1);
+
+        order(UUID.randomUUID().toString(), 2).andExpect(status().isCreated()); // khoá mới → đơn mới
+        awaitSagasSettled();
+        assertThat(countOrders()).isEqualTo(2);
+        assertThat(available()).isEqualTo(3);
     }
 
     private ResultActions order(String key, int quantity) throws Exception {
@@ -189,6 +206,19 @@ class OrderIdempotencyTest {
             request.header(KEY, key);
         }
         return mockMvc.perform(request);
+    }
+
+    /** P47: chờ inventory trả lời hết các đơn của khách này rồi mới đếm kho. */
+    private void awaitSagasSettled() {
+        await().atMost(SagaAwait.TIMEOUT)
+                .untilAsserted(() -> assertThat(jdbc.sql("""
+                    select count(*) from checkout_saga s join orders o on o.id = s.order_id
+                    where o.customer_email = :email and s.state = 'RESERVING_STOCK'
+                    """)
+                                .param("email", email)
+                                .query(Long.class)
+                                .single())
+                        .isZero());
     }
 
     private long countOrders() {

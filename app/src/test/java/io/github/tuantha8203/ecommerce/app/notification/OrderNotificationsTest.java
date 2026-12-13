@@ -1,5 +1,6 @@
 package io.github.tuantha8203.ecommerce.app.notification;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitStockReserved;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -198,6 +199,8 @@ class OrderNotificationsTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id); // P47: pay/cancel chỉ hợp lệ khi kho đã giữ hàng
+        return id;
     }
 }

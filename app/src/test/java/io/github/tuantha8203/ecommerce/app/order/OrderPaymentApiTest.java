@@ -1,5 +1,7 @@
 package io.github.tuantha8203.ecommerce.app.order;
 
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitSagaState;
+import static io.github.tuantha8203.ecommerce.app.order.SagaAwait.awaitStockReserved;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -104,20 +106,23 @@ class OrderPaymentApiTest {
     }
 
     @Test
-    @DisplayName("thẻ bị từ chối: 402, đơn vẫn PENDING, lần thử DECLINED vẫn được lưu; thử lại thẻ khác thì được")
-    void declinedCardKeepsOrderPendingButRecordsAttempt() throws Exception {
+    @DisplayName(
+            "thẻ bị từ chối (P47): 402, lần thử DECLINED được lưu, saga bù → đơn CANCELLED; thử lại 409, không trừ tiền")
+    void declinedCardCancelsOrderAndRecordsAttempt() throws Exception {
         Long id = createOrder(1, null);
 
         pay(id, "FAKE_CARD", "tok_declined")
                 .andExpect(status().is(402))
                 .andExpect(jsonPath("$.title").value("Thanh toán bị từ chối"))
                 .andExpect(jsonPath("$.paymentId").isNumber());
-        mockMvc.perform(get("/api/v1/orders/{id}", id))
-                .andExpect(jsonPath("$.status").value("PENDING"));
         assertThat(paymentsOf(id)).extracting(row -> row.get("status")).containsExactly("DECLINED");
 
-        pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk());
-        assertThat(paymentsOf(id)).extracting(row -> row.get("status")).containsExactly("DECLINED", "CAPTURED");
+        awaitSagaState(jdbc, id, "CANCELLED"); // RELEASING_STOCK → (InventoryReleased) → CANCELLED
+        mockMvc.perform(get("/api/v1/orders/{id}", id))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isConflict()); // đơn đã huỷ: đặt đơn mới
+        assertThat(paymentsOf(id)).extracting(row -> row.get("status")).containsExactly("DECLINED");
     }
 
     @Test
@@ -158,6 +163,7 @@ class OrderPaymentApiTest {
                 .getResponse()
                 .getContentAsString();
         Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id);
 
         pay(id, "FAKE_CARD", "tok_ok").andExpect(status().isOk());
 
@@ -193,7 +199,9 @@ class OrderPaymentApiTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        awaitStockReserved(jdbc, id); // P47: pay/cancel chỉ hợp lệ khi kho đã giữ hàng
+        return id;
     }
 
     private String orderJson(int quantity, String promoCode) {
