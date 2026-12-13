@@ -41,3 +41,5 @@ Kiến thức gặp ngoài plan, để làm sau (quy tắc giữ plan nhỏ tron
   title/detail mặc định của Spring. Override `handleTypeMismatch` trong `GlobalExceptionHandler`.
 - Saga checkout: timeout/đối soát cho saga kẹt `RESERVING_STOCK` (lệnh vào DLT, inventory sập lâu). Quét `checkout_saga`
   theo `(state, updated_at)`, gửi lại lệnh (inventory idempotent) hoặc huỷ đơn. Nguồn: P47.
+- Huỷ đơn vẫn nhả hàng đồng bộ qua `StockReservation`; khi tách inventory thành service, chuyển sang lệnh `ReleaseStock`
+  qua saga. Nguồn: P47.
