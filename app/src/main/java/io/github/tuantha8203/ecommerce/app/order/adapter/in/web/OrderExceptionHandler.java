@@ -8,6 +8,7 @@ import io.github.tuantha8203.ecommerce.app.order.application.OrderAccessDeniedEx
 import io.github.tuantha8203.ecommerce.app.order.application.OrderConflictException;
 import io.github.tuantha8203.ecommerce.app.order.application.OutOfStockException;
 import io.github.tuantha8203.ecommerce.app.order.application.PaymentDeclinedException;
+import io.github.tuantha8203.ecommerce.app.order.application.PaymentUnavailableException;
 import io.github.tuantha8203.ecommerce.app.order.application.UnknownPromotionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.IllegalOrderStatusTransitionException;
 import io.github.tuantha8203.ecommerce.app.order.domain.OrderRuleViolationException;
@@ -16,9 +17,11 @@ import java.net.URI;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -106,6 +109,15 @@ class OrderExceptionHandler {
     @ExceptionHandler(InvalidPaymentMethodException.class)
     ProblemDetail handleInvalidPaymentMethod(InvalidPaymentMethodException ex, HttpServletRequest request) {
         return problem(422, "Phương thức thanh toán không hợp lệ", ex.getMessage(), request);
+    }
+
+    /** P48: cổng thanh toán có sự cố (sập, chậm quá timeout, circuit đang mở) → 503 + Retry-After. */
+    @ExceptionHandler(PaymentUnavailableException.class)
+    ResponseEntity<ProblemDetail> handlePaymentUnavailable(PaymentUnavailableException ex, HttpServletRequest request) {
+        ProblemDetail body = problem(503, "Cổng thanh toán tạm thời không khả dụng", ex.getMessage(), request);
+        return ResponseEntity.status(503)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfter().toSeconds()))
+                .body(body);
     }
 
     /**
