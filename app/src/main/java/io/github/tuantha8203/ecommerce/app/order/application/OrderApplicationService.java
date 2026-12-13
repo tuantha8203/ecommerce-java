@@ -23,7 +23,9 @@ import io.github.tuantha8203.ecommerce.app.order.domain.OrderLine;
 import io.github.tuantha8203.ecommerce.app.order.domain.Promotion;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCancelled;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderCreated;
+import io.github.tuantha8203.ecommerce.app.order.event.OrderDelivered;
 import io.github.tuantha8203.ecommerce.app.order.event.OrderPaid;
+import io.github.tuantha8203.ecommerce.app.order.event.OrderShipped;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -240,13 +242,17 @@ public class OrderApplicationService
         Order current = load(orderId);
         Order shipped = current.ship();
         quantitiesByProduct(current.lines()).forEach(stock::fulfill); // hàng đang giữ rời kho
-        return orders.update(shipped);
+        Order updated = orders.update(shipped);
+        events.publishEvent(new OrderShipped(updated.id(), updated.customerEmail(), clock.instant()));
+        return updated;
     }
 
     @Override
     @Transactional
     public Order deliver(Long orderId) {
-        return orders.update(load(orderId).deliver());
+        Order updated = orders.update(load(orderId).deliver());
+        events.publishEvent(new OrderDelivered(updated.id(), updated.customerEmail(), clock.instant()));
+        return updated;
     }
 
     @Override

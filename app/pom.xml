@@ -166,6 +166,11 @@
             <artifactId>testcontainers-kafka</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mongodb</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- P44: consumer nhận message bất đồng bộ → test phải "chờ tới khi" điều kiện đúng, không sleep cố định -->
         <dependency>
             <groupId>org.awaitility</groupId>
@@ -183,7 +188,11 @@
             <artifactId>resilience4j-spring-boot4</artifactId>
             <version>${resilience4j.version}</version>
         </dependency>
-
+        <!-- P49 CQRS: read model lịch sử đơn trong MongoDB -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
         <!-- P33: khoá job @Scheduled giữa nhiều instance -->
         <dependency>
             <groupId>net.javacrumbs.shedlock</groupId>

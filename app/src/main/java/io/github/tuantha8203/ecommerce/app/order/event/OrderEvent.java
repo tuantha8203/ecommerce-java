@@ -7,8 +7,7 @@ import java.time.Instant;
  * bên nhận không cần (và không được) biết domain Order hay Money.
  * sealed: danh sách sự kiện là đóng, switch theo OrderEvent được trình biên dịch kiểm tra đủ trường hợp.
  */
-public sealed interface OrderEvent permits OrderCreated, OrderPaid, OrderCancelled {
-
+public sealed interface OrderEvent permits OrderCreated, OrderPaid, OrderCancelled, OrderShipped, OrderDelivered {
     Long orderId();
 
     String customerEmail();

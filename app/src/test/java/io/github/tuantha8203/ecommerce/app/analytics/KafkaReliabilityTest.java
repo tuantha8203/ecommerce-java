@@ -83,12 +83,13 @@ class KafkaReliabilityTest {
 
         send(orderId, "đây không phải JSON");
 
+        // P49: thêm group order-history (read model CQRS) – cũng phải đưa message hỏng vào DLT
         List<ConsumerRecord<String, String>> dead =
-                recordsWithKey(DLT, String.valueOf(orderId), 2, Duration.ofSeconds(20));
+                recordsWithKey(DLT, String.valueOf(orderId), 3, Duration.ofSeconds(20));
         assertThat(dead.stream()
                         .map(record -> header(record, KafkaHeaders.DLT_ORIGINAL_CONSUMER_GROUP))
                         .collect(Collectors.toSet()))
-                .containsExactlyInAnyOrder("notification", "analytics");
+                .containsExactlyInAnyOrder("notification", "analytics", "order-history");
     }
 
     @Test
@@ -101,11 +102,12 @@ class KafkaReliabilityTest {
 
         send(orderId, withoutEventId);
 
+        // P49: 3 group (notification, analytics, order-history) đều từ chối message thiếu eventId
         List<ConsumerRecord<String, String>> dead =
-                recordsWithKey(DLT, String.valueOf(orderId), 2, Duration.ofSeconds(20));
+                recordsWithKey(DLT, String.valueOf(orderId), 3, Duration.ofSeconds(20));
         // hasSize trước: allSatisfy trên danh sách RỖNG luôn đúng (test đã pass dù DLT không nhận gì)
         assertThat(dead)
-                .hasSize(2)
+                .hasSize(3)
                 .allSatisfy(record -> assertThat(header(record, KafkaHeaders.DLT_EXCEPTION_STACKTRACE))
                         .contains("InvalidEventException"));
     }
