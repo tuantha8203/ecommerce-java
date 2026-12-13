@@ -196,14 +196,14 @@ giờ query thẳng vào DB của nhau.
 
 ### 4.1 Dữ liệu chính
 
-| Service      | Bảng / collection                                  | Trường quan trọng                                                      | Vì sao chọn DB này                                      |
-|--------------|----------------------------------------------------|------------------------------------------------------------------------|---------------------------------------------------------|
-| catalog      | `products`, `categories`, `reviews`                | `sku`, `name`, `price`, `attributes` (động theo loại hàng), `images[]` | Thuộc tính mỗi loại hàng khác nhau → document linh hoạt |
-| inventory    | `stock_items`, `reservations`                      | `sku`, `available`, `reserved`, `version`                              | Cần transaction và khoá để không bán quá số lượng       |
-| cart         | `cart:{userId}` (Redis hash)                       | `sku → quantity`, TTL                                                  | Đọc/ghi rất nhiều, dữ liệu tạm thời                     |
-| order        | `orders`, `order_items`, `outbox`, `checkout_saga` | `status`, `total`, `idempotency_key`, `checkout_saga.state`            | Tiền bạc cần ACID, quan hệ rõ ràng                      |
-| payment      | `payments`, `outbox`                               | `order_id`, `amount`, `status`, `provider_ref`                         | ACID, audit được                                        |
-| notification | `notifications`                                    | `type`, `recipient`, `payload`, `sent_at`                              | Log ghi nhiều, schema thay đổi theo loại thông báo      |
+| Service      | Bảng / collection                                                                             | Trường quan trọng                                                      | Vì sao chọn DB này                                                                         |
+|--------------|-----------------------------------------------------------------------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| catalog      | `products`, `categories`, `reviews`                                                           | `sku`, `name`, `price`, `attributes` (động theo loại hàng), `images[]` | Thuộc tính mỗi loại hàng khác nhau → document linh hoạt                                    |
+| inventory    | `stock_items`, `reservations`                                                                 | `sku`, `available`, `reserved`, `version`                              | Cần transaction và khoá để không bán quá số lượng                                          |
+| cart         | `cart:{userId}` (Redis hash)                                                                  | `sku → quantity`, TTL                                                  | Đọc/ghi rất nhiều, dữ liệu tạm thời                                                        |
+| order        | `orders`, `order_items`, `outbox`, `checkout_saga`; read model `order_history` (MongoDB, P49) | `status`, `total`, `idempotency_key`, `checkout_saga.state`            | Tiền bạc cần ACID, quan hệ rõ ràng; lịch sử đơn đọc từ bản chụp phẳng trong MongoDB (CQRS) |
+| payment      | `payments`, `outbox`                                                                          | `order_id`, `amount`, `status`, `provider_ref`                         | ACID, audit được                                                                           |
+| notification | `notifications`                                                                               | `type`, `recipient`, `payload`, `sent_at`                              | Log ghi nhiều, schema thay đổi theo loại thông báo                                         |
 
 ### 4.2 API chính (qua API Gateway, tiền tố `/api/v1`)
 
@@ -225,14 +225,14 @@ Lỗi trả về theo chuẩn Problem Details (`application/problem+json`).
 
 ### 4.3 Messaging: Kafka và RabbitMQ
 
-| Topic                                                                                      | Producer                  | Consumer                      |
-|--------------------------------------------------------------------------------------------|---------------------------|-------------------------------|
-| `order.events` (`OrderCreated`, `OrderPaid`, `OrderCancelled`)                             | order                     | notification, analytics, cart |
-| `inventory.commands` (`ReserveStock`, `ReleaseStock`)                                      | order (orchestrator)      | inventory                     |
-| `inventory.events` (`InventoryReserved`, `InventoryRejected`, `InventoryReleased`)         | inventory                 | order                         |
-| `payment.events` (`PaymentSucceeded`, `PaymentFailed`), chưa dùng: P47 gọi payment đồng bộ | payment                   | order                         |
-| `catalog.events` (`ProductUpdated`)                                                        | catalog                   | cart (cập nhật giá hiển thị)  |
-| `*-dlt` (vd. `order.events-dlt`, tên mặc định của Spring Kafka)                            | Kafka (sau khi retry hết) | người vận hành                |
+| Topic                                                                                            | Producer                  | Consumer                                                  |
+|--------------------------------------------------------------------------------------------------|---------------------------|-----------------------------------------------------------|
+| `order.events` (`OrderCreated`, `OrderPaid`, `OrderCancelled`, `OrderShipped`, `OrderDelivered`) | order                     | notification, analytics, order-history (read model), cart |
+| `inventory.commands` (`ReserveStock`, `ReleaseStock`)                                            | order (orchestrator)      | inventory                                                 |
+| `inventory.events` (`InventoryReserved`, `InventoryRejected`, `InventoryReleased`)               | inventory                 | order                                                     |
+| `payment.events` (`PaymentSucceeded`, `PaymentFailed`), chưa dùng: P47 gọi payment đồng bộ       | payment                   | order                                                     |
+| `catalog.events` (`ProductUpdated`)                                                              | catalog                   | cart (cập nhật giá hiển thị)                              |
+| `*-dlt` (vd. `order.events-dlt`, tên mặc định của Spring Kafka)                                  | Kafka (sau khi retry hết) | người vận hành                                            |
 
 Checkout là saga orchestration (P47): order gửi lệnh qua topic `*.commands` của bên tham gia, bên tham gia trả lời qua
 `*.events` của mình; key luôn là `orderId`. Mỗi bên giữ bản sao riêng của hợp đồng JSON, không chung class Java.
